@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Klarbuch · Support ticket analytics</title>
+<style>
+:root {
+  --page: #f5f6fa;
+  --surface: #fff;
+  --ink: #15172b;
+  --muted: #545971;
+  --line: #e1e4ef;
+  --soft: #f1f2fa;
+  --accent: #5045be;
+  --advisor: #594bc7;
+  --klarbuch: #167769;
+  --triage: #956725;
+  --navy: #202044;
+}
+* { box-sizing: border-box }
+html { scroll-behavior: smooth }
+body { margin: 0; color: var(--ink); background: var(--page); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif }
+a { color: var(--accent); text-underline-offset: 3px }
+a:hover { color: #32298c }
+button, input, select { font: inherit }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+[hidden] { display: none !important }
+.wrap { width: min(1380px, calc(100% - 80px)); margin-inline: auto }
+.skip { position: absolute; top: 8px; left: 12px; padding: 8px 12px; background: white; transform: translateY(-160%); z-index: 5 }
+.skip:focus { transform: translateY(0) }
+.site-header { background: white; border-bottom: 1px solid var(--line) }
+.site-header .wrap { min-height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 16px }
+.brand { display: inline-flex; gap: 9px; align-items: center; font-weight: 780; font-size: 18px; letter-spacing: -.045em; color: var(--ink); text-decoration: none }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: white; background: var(--accent); font-size: 16px; font-weight: 780 }
+.site-header nav { display: flex; gap: 26px }
+.site-header nav a { color: var(--muted); font-size: 13px; font-weight: 650; text-decoration: none }
+.site-header nav a:hover { color: var(--accent); text-decoration: underline }
+.hero { background: var(--navy); color: white; padding: 47px 0 49px }
+.hero-inner { display: flex; justify-content: space-between; align-items: end; gap: 24px }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: clamp(35px, 5.15vw, 66px); letter-spacing: -.066em; line-height: 1.03; font-weight: 760 }
+.hero p { margin-top: 14px; color: #deddf9; font-size: clamp(14px, 1.5vw, 17px) }
+.period { border-left: 1px solid #5d5b82; padding: 3px 0 4px 18px; min-width: max-content }
+.period span, .period strong { display: block }
+.period span { color: #cfceee; font-size: 12px; margin-bottom: 4px }
+.period strong { font-size: 15px; font-weight: 650 }
+main { padding: 24px 0 52px }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; margin-bottom: 27px }
+.kpi, .panel { border: 1px solid var(--line); background: var(--surface); border-radius: 13px }
+.kpi { padding: 16px 18px 17px; display: flex; flex-direction: column; gap: 3px }
+.kpi dt { color: var(--muted); font-weight: 640; font-size: 13px }
+.kpi dd { margin: 0; display: grid; gap: 1px }
+.kpi strong { font-weight: 760; font-size: clamp(25px, 3vw, 35px); line-height: 1.21; letter-spacing: -.05em }
+.kpi small { color: var(--muted); font-size: 12px }
+.unit { font-size: .66em; margin-left: .11em; font-weight: 670 }
+.num, .kpi dd, table, .rank-data, .volume-data { font-variant-numeric: tabular-nums }
+.charts { display: grid; grid-template-columns: 1.13fr 1fr; gap: 16px }
+.panel { padding: 23px 23px 21px; min-width: 0 }
+.panel h2, .section-title { font-size: clamp(21px, 2.3vw, 28px); font-weight: 745; letter-spacing: -.045em; line-height: 1.15 }
+.sub { color: var(--muted); font-size: 13px; margin-top: 5px }
+.chart-list { list-style: none; padding: 0; margin: 19px 0 0 }
+.volume-row { display: grid; grid-template-columns: minmax(128px, 1.17fr) minmax(34px, 1fr) 38px; gap: 10px; align-items: center; margin: 9px 0; font-size: 13px }
+.volume-data { text-align: right; font-weight: 675 }
+.track { height: 10px; background: var(--soft); border-radius: 3px; overflow: hidden }
+.bar { display: block; height: 100%; border-radius: 3px; background: var(--accent) }
+.chart-link { display: inline-block; margin-top: 13px; font-weight: 650; font-size: 13px }
+.advisor-lead { margin: 15px 0 11px; padding: 11px 13px; background: var(--soft); border-radius: 8px; color: #34305f; font-size: 13px }
+.advisor-lead strong { color: #292260 }
+.advisor-rank { margin: 0 }
+.advisor-row { display: grid; grid-template-columns: 1fr max-content; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); padding: 7px 0; font-size: 12px }
+.advisor-row:last-child { border-bottom: 0 }
+.rank-data { color: var(--muted); white-space: nowrap }
+.rank-data strong { color: var(--ink); font-weight: 730 }
+.insight { margin: 18px 0 0; padding: 14px 16px; border-left: 3px solid var(--accent); background: #edecf9; color: #34305b; border-radius: 0 8px 8px 0; font-size: 13px }
+.detail { margin-top: 42px; scroll-margin-top: 16px }
+.section-line { display: flex; justify-content: space-between; gap: 12px; align-items: end; flex-wrap: wrap }
+.filters { margin: 15px 0 10px; display: flex; align-items: end; column-gap: 14px; row-gap: 9px; flex-wrap: wrap }
+.filters label { display: grid; gap: 4px; color: var(--muted); font-weight: 640; font-size: 12px }
+.filters input, .filters select { min-height: 37px; border-radius: 7px; border: 1px solid #cdd1e0; background: white; color: var(--ink); padding: 5px 10px; font-size: 13px }
+.filters input { width: min(220px, 100%) }
+.filter-result { margin: 0 0 8px auto; color: var(--muted); font-size: 12px }
+.table-panel { margin-top: 18px; padding: 0; overflow: hidden }
+.table-head { padding: 17px 17px 12px }
+.table-head h3 { font-size: 17px; font-weight: 730; letter-spacing: -.024em }
+.table-scroll { overflow-x: auto }
+.table-scroll:focus-visible { outline-offset: -3px }
+table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1040px; text-align: left; font-size: 13px; line-height: 1.35 }
+#outcome-table { min-width: 1000px }
+th, td { padding: 8px 11px; vertical-align: middle; border-bottom: 1px solid var(--line) }
+th:first-child { position: sticky; left: 0; z-index: 1; min-width: 200px; max-width: 225px; padding-left: 17px; border-right: 1px solid var(--line) }
+thead th { color: #3d4057; font-size: 12px; text-align: left; background: #eef0f8; white-space: nowrap }
+thead th button { border: 0; background: transparent; display: inline-flex; align-items: center; min-height: 25px; padding: 0; color: inherit; font-weight: 690; cursor: pointer; text-align: left; white-space: nowrap }
+thead th button::after { content: "↕"; font-size: 11px; margin-left: 4px; color: #656782 }
+thead th[aria-sort="descending"] button::after { content: "↓"; color: var(--accent) }
+thead th[aria-sort="ascending"] button::after { content: "↑"; color: var(--accent) }
+thead th button:hover { color: var(--accent); text-decoration: underline }
+tbody tr { --row: white }
+tbody tr:nth-child(even) { --row: #f9f9fc }
+tbody tr:hover { --row: #f0effa }
+tbody th, tbody td { background: var(--row) }
+tbody th { font-weight: 670 }
+td strong { font-weight: 710 }
+td small { display: block; white-space: nowrap; color: var(--muted); font-size: 11px; margin-top: 3px }
+td small.multi { white-space: normal; min-width: 125px; max-width: 165px }
+td .badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap }
+.badge.advisor { background: #eeebff; color: #4d3ea7 }
+.badge.klarbuch { background: #e1f4ed; color: #166758 }
+.badge.mixed { background: #f5eddf; color: #724a15 }
+tfoot th, tfoot td { background: #eaedf7; border: 0; font-weight: 690 }
+.empty { color: var(--muted); padding: 15px 17px }
+.methods { margin-top: 38px; scroll-margin-top: 16px }
+.methods details { border: 1px solid var(--line); border-radius: 10px; background: white; margin-top: 12px; padding: 0 15px }
+.methods summary { font-weight: 700; cursor: pointer; padding: 13px 0 }
+.methods .body { padding: 0 0 16px; max-width: 1000px; color: #444960 }
+.methods .body p + p { margin-top: 8px }
+.methods dl { margin: 3px 0 0; display: grid; grid-template-columns: minmax(140px, 205px) 1fr; column-gap: 17px; row-gap: 11px }
+.methods dt { font-weight: 690; color: var(--ink) }
+.methods dd { margin: 0 }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .91em; overflow-wrap: anywhere }
+footer { border-top: 1px solid var(--line); background: white; color: var(--muted); font-size: 12px }
+footer .wrap { padding: 16px 0; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+@media (max-width: 1080px) {
+  .wrap { width: calc(100% - 46px) }
+  .kpi { padding-inline: 12px }
+}
+@media (max-width: 800px) {
+  .wrap { width: calc(100% - 36px) }
+  .hero-inner { align-items: start; flex-direction: column; gap: 18px }
+  .hero { padding-block: 33px }
+  .period { padding-left: 11px }
+  .charts { grid-template-columns: 1fr }
+  .kpis { grid-template-columns: repeat(3, 1fr) }
+}
+@media (max-width: 500px) {
+  .wrap { width: calc(100% - 28px) }
+  .site-header nav { gap: 12px }
+  .site-header nav a { font-size: 12px }
+  .site-header .wrap { min-height: 55px }
+  .kpis { grid-template-columns: repeat(2, 1fr); gap: 8px }
+  .kpi:last-child { grid-column: 1 / -1 }
+  .panel { padding-inline: 14px }
+  .table-panel { padding-inline: 0 }
+  th:first-child { min-width: 140px; max-width: 140px }
+  .filter-result { margin-left: 0; width: 100% }
+  .methods dl { grid-template-columns: 1fr; row-gap: 5px }
+  .methods dd { margin-bottom: 8px }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+@media print {
+  body, .site-header, footer { background: white }
+  .wrap { width: 100% }
+  .site-header nav, .filters, .chart-link { display: none !important }
+  .hero { padding: 15px 0; color: black; background: white }
+  .hero p, .period span { color: #333 }
+  .kpi, .advisor-row, tr { break-inside: avoid }
+  .table-scroll { overflow: visible }
+  table, #outcome-table { min-width: auto; font-size: 8px }
+  thead th, td small { font-size: 7px }
+  th, td, th:first-child { position: static; min-width: auto; padding: 3px }
+  .detail, .methods { margin-top: 18px }
+}
+</style>
+</head>
+<body id="overview">
+<a class="skip" href="#main">Skip to analytics</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">K</span>Klarbuch</a>
+    <nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#ticket-types">Ticket types</a><a href="#methods">Methodology</a></nav>
+  </div>
+</header>
+<div class="hero">
+  <div class="wrap hero-inner">
+    <div><h1>Support ticket analytics</h1><p>Volume, customer wait, advisor handoffs and billing outcomes.</p></div>
+    <div class="period"><span>Historical snapshot · ticket creation dates</span><strong>1 Jan – 14 Sep 2025</strong></div>
+  </div>
+</div>
+<main id="main" class="wrap">
+  <dl class="kpis" aria-label="Snapshot totals"><div class="kpi"><dt>Tickets</dt><dd><strong>3,633</strong><small>22 types · 44 open</small></dd></div>
+<div class="kpi"><dt>Median first response</dt><dd><strong>30.1<span class="unit">h</span></strong><small>P90 84.5 h</small></dd></div>
+<div class="kpi"><dt>Tickets with a chase</dt><dd><strong>689</strong><small>19.0% of all tickets</small></dd></div>
+<div class="kpi"><dt>Advisor asked</dt><dd><strong>817</strong><small>22.5% of all tickets</small></dd></div>
+<div class="kpi"><dt>Refund or credit</dt><dd><strong>309</strong><small>130 refunds · 179 credits</small></dd></div></dl>
+  <div class="charts">
+    <section class="panel" aria-labelledby="volume-title">
+      <h2 id="volume-title">Where tickets come from</h2>
+      <p class="sub">Eight largest ticket types by volume</p>
+      <ol class="chart-list"><li class="volume-row"><span>Advisor fee quote</span><span class="track" aria-hidden="true"><span class="bar" style="width:100.000%"></span></span><span class="volume-data">489</span></li>
+<li class="volume-row"><span>Advisor response delay</span><span class="track" aria-hidden="true"><span class="bar" style="width:78.119%"></span></span><span class="volume-data">382</span></li>
+<li class="volume-row"><span>Plan &amp; user access</span><span class="track" aria-hidden="true"><span class="bar" style="width:67.689%"></span></span><span class="volume-data">331</span></li>
+<li class="volume-row"><span>Advisor invoice dispute</span><span class="track" aria-hidden="true"><span class="bar" style="width:60.736%"></span></span><span class="volume-data">297</span></li>
+<li class="volume-row"><span>Plan cost &amp; retention</span><span class="track" aria-hidden="true"><span class="bar" style="width:52.761%"></span></span><span class="volume-data">258</span></li>
+<li class="volume-row"><span>Possible duplicate charge</span><span class="track" aria-hidden="true"><span class="bar" style="width:50.920%"></span></span><span class="volume-data">249</span></li>
+<li class="volume-row"><span>Cancellation</span><span class="track" aria-hidden="true"><span class="bar" style="width:43.763%"></span></span><span class="volume-data">214</span></li>
+<li class="volume-row"><span>Invoice explanation</span><span class="track" aria-hidden="true"><span class="bar" style="width:39.468%"></span></span><span class="volume-data">193</span></li></ol>
+      <a class="chart-link" href="#ticket-types">Compare all 22 ticket types ↓</a>
+    </section>
+    <section class="panel" aria-labelledby="advisor-title">
+      <h2 id="advisor-title">Where agents asked advisors</h2>
+      <p class="sub">Ticket types with a logged advisor request</p>
+      <div class="advisor-lead"><strong>79.9 h median reply</strong> · 310.6 h P90 · 750 of 817 answered</div>
+      <ul class="chart-list advisor-rank"><li class="advisor-row"><span>Advisor response delay</span><span class="rank-data"><strong>209</strong> asked · 122.2 h median</span></li>
+<li class="advisor-row"><span>Advisor fee quote</span><span class="rank-data"><strong>160</strong> asked · 79.1 h median</span></li>
+<li class="advisor-row"><span>Advisor fee negotiation</span><span class="rank-data"><strong>155</strong> asked · 50.7 h median</span></li>
+<li class="advisor-row"><span>Advisor invoice dispute</span><span class="rank-data"><strong>112</strong> asked · 131.6 h median</span></li>
+<li class="advisor-row"><span>Advisor service booking</span><span class="rank-data"><strong>107</strong> asked · 91.1 h median</span></li>
+<li class="advisor-row"><span>Advisor service delivery delay</span><span class="rank-data"><strong>74</strong> asked · 120.4 h median</span></li></ul>
+    </section>
+  </div>
+  <p class="insight"><strong>Advisor delays drew a disproportionate share of chases.</strong> Response and delivery delays account for 456 tickets (12.6%) and 205 of the 689 tickets with a customer chase (29.8%).</p>
+  <section id="ticket-types" class="detail" aria-labelledby="type-title">
+    <div class="section-line">
+      <div><h2 class="section-title" id="type-title">Metrics by ticket type</h2><p class="sub">Both tables share the filters below. Column headers sort their table.</p></div>
+    </div>
+    <div class="filters" hidden>
+      <label for="type-query">Find a ticket type<input type="search" id="type-query" placeholder="e.g. advisor, refund"></label>
+      <label for="type-owner">Responsibility<select id="type-owner"><option value="">All types</option><option value="Klarbuch">Klarbuch only</option><option value="Advisor">Advisor only</option><option value="By issuer">By invoice issuer</option></select></label>
+      <p class="filter-result" id="type-count" aria-live="polite">22 of 22 types</p>
+    </div>
+    
+    <section class="panel table-panel" aria-labelledby="queue-title">
+      <div class="table-head"><h3 id="queue-title">Queue and customer experience</h3><p class="sub" id="queue-note">Times show median and P90. Percentages for in-thread chases and new tickets sort by rate. The total row always shows the full snapshot.</p></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="queue-title">
+        <table id="queue-table" class="metric-table" aria-labelledby="queue-title" aria-describedby="queue-note">
+          <thead><tr><th scope="col" data-kind="text"><button type="button">Ticket type</button></th><th scope="col" data-kind="number" aria-sort="descending"><button type="button">Volume</button></th><th scope="col" data-kind="number"><button type="button">First response</button></th><th scope="col" data-kind="number"><button type="button">Resolution</button></th><th scope="col" data-kind="number"><button type="button">Messages</button></th><th scope="col" data-kind="number"><button type="button">In-thread chase</button></th><th scope="col" data-kind="number"><button type="button">New ticket ≤30d</button></th><th scope="col" data-kind="number"><button type="button">Satisfaction</button></th></tr></thead>
+          <tbody>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor fee quote">Advisor fee quote</th><td data-sort="0.13459950454170108"><strong>489</strong><small>13.5%</small></td><td data-sort="29.25"><strong>29.2 h</strong><small>P90 81.2 h · n=485</small></td><td data-sort="68.14819444444444"><strong>68.1 h</strong><small>P90 235.8 h · n=480</small></td><td data-sort="3.7157464212678937"><strong>3.72 avg</strong><small>1,817 total · 3 median</small></td><td data-sort="0.19427402862985685"><strong>95</strong><small>19.4% · 106 msgs</small></td><td data-sort="0.08293838862559241"><strong>35</strong><small>8.3% · n=422</small></td><td data-sort="3.8585209003215435"><strong>3.86 / 5</strong><small>73.0% 4–5 · n=311</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor response delay">Advisor response delay</th><td data-sort="0.10514726121662538"><strong>382</strong><small>10.5%</small></td><td data-sort="27.34166666666667"><strong>27.3 h</strong><small>P90 79.3 h · n=382</small></td><td data-sort="117.63069444444444"><strong>117.6 h</strong><small>P90 356.5 h · n=380</small></td><td data-sort="4.204188481675392"><strong>4.20 avg</strong><small>1,606 total · 3 median</small></td><td data-sort="0.4005235602094241"><strong>153</strong><small>40.1% · 172 msgs</small></td><td data-sort="0.06927710843373494"><strong>23</strong><small>6.9% · n=332</small></td><td data-sort="3.4979253112033195"><strong>3.50 / 5</strong><small>57.7% 4–5 · n=241</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Plan &amp; user access">Plan &amp; user access</th><td data-sort="0.09110927608037435"><strong>331</strong><small>9.1%</small></td><td data-sort="28.516666666666666"><strong>28.5 h</strong><small>P90 77.6 h · n=329</small></td><td data-sort="39.58777777777778"><strong>39.6 h</strong><small>P90 116.7 h · n=327</small></td><td data-sort="3.256797583081571"><strong>3.26 avg</strong><small>1,078 total · 3 median</small></td><td data-sort="0.09969788519637462"><strong>33</strong><small>10.0% · 33 msgs</small></td><td data-sort="0.06143344709897611"><strong>18</strong><small>6.1% · n=293</small></td><td data-sort="3.9513274336283186"><strong>3.95 / 5</strong><small>75.2% 4–5 · n=226</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor invoice dispute">Advisor invoice dispute</th><td data-sort="0.08175061932287365"><strong>297</strong><small>8.2%</small></td><td data-sort="38.61666666666667"><strong>38.6 h</strong><small>P90 89.0 h · n=294</small></td><td data-sort="87.75999999999999"><strong>87.8 h</strong><small>P90 313.4 h · n=290</small></td><td data-sort="3.909090909090909"><strong>3.91 avg</strong><small>1,161 total · 4 median</small></td><td data-sort="0.36363636363636365"><strong>108</strong><small>36.4% · 122 msgs</small></td><td data-sort="0.04814814814814815"><strong>13</strong><small>4.8% · n=270</small></td><td data-sort="2.7836538461538463"><strong>2.78 / 5</strong><small>20.7% 4–5 · n=208</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Plan cost &amp; retention">Plan cost &amp; retention</th><td data-sort="0.07101568951279934"><strong>258</strong><small>7.1%</small></td><td data-sort="35.11666666666667"><strong>35.1 h</strong><small>P90 93.9 h · n=255</small></td><td data-sort="53.38930555555555"><strong>53.4 h</strong><small>P90 135.5 h · n=254</small></td><td data-sort="3.4689922480620154"><strong>3.47 avg</strong><small>895 total · 4 median</small></td><td data-sort="0.14728682170542637"><strong>38</strong><small>14.7% · 38 msgs</small></td><td data-sort="0.04932735426008968"><strong>11</strong><small>4.9% · n=223</small></td><td data-sort="3.3850267379679146"><strong>3.39 / 5</strong><small>50.3% 4–5 · n=187</small></td></tr>
+<tr data-owner="By issuer"><th scope="row" data-sort="Possible duplicate charge">Possible duplicate charge</th><td data-sort="0.0685383980181668"><strong>249</strong><small>6.9%</small></td><td data-sort="26.40833333333333"><strong>26.4 h</strong><small>P90 73.1 h · n=246</small></td><td data-sort="31.044027777777778"><strong>31.0 h</strong><small>P90 100.2 h · n=246</small></td><td data-sort="3.3052208835341363"><strong>3.31 avg</strong><small>823 total · 3 median</small></td><td data-sort="0.07630522088353414"><strong>19</strong><small>7.6% · 19 msgs</small></td><td data-sort="0.03167420814479638"><strong>7</strong><small>3.2% · n=221</small></td><td data-sort="3.7865168539325844"><strong>3.79 / 5</strong><small>70.2% 4–5 · n=178</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Cancellation">Cancellation</th><td data-sort="0.05890448665015139"><strong>214</strong><small>5.9%</small></td><td data-sort="36.266666666666666"><strong>36.3 h</strong><small>P90 94.5 h · n=214</small></td><td data-sort="44.46722222222222"><strong>44.5 h</strong><small>P90 127.7 h · n=213</small></td><td data-sort="3.205607476635514"><strong>3.21 avg</strong><small>686 total · 3 median</small></td><td data-sort="0.08411214953271028"><strong>18</strong><small>8.4% · 18 msgs</small></td><td data-sort="0.0273224043715847"><strong>5</strong><small>2.7% · n=183</small></td><td data-sort="3.633986928104575"><strong>3.63 / 5</strong><small>63.4% 4–5 · n=153</small></td></tr>
+<tr data-owner="By issuer"><th scope="row" data-sort="Invoice explanation">Invoice explanation</th><td data-sort="0.053124139829342144"><strong>193</strong><small>5.3%</small></td><td data-sort="31.3"><strong>31.3 h</strong><small>P90 88.2 h · n=192</small></td><td data-sort="53.03819444444444"><strong>53.0 h</strong><small>P90 139.2 h · n=192</small></td><td data-sort="3.4974093264248705"><strong>3.50 avg</strong><small>675 total · 4 median</small></td><td data-sort="0.15025906735751296"><strong>29</strong><small>15.0% · 29 msgs</small></td><td data-sort="0.02857142857142857"><strong>5</strong><small>2.9% · n=175</small></td><td data-sort="3.9"><strong>3.90 / 5</strong><small>71.5% 4–5 · n=130</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="App how-to">App how-to</th><td data-sort="0.04706853839801817"><strong>171</strong><small>4.7%</small></td><td data-sort="37.46666666666667"><strong>37.5 h</strong><small>P90 90.6 h · n=171</small></td><td data-sort="66.29972222222223"><strong>66.3 h</strong><small>P90 149.3 h · n=171</small></td><td data-sort="3.625730994152047"><strong>3.63 avg</strong><small>620 total · 4 median</small></td><td data-sort="0.2046783625730994"><strong>35</strong><small>20.5% · 35 msgs</small></td><td data-sort="0.026490066225165563"><strong>4</strong><small>2.6% · n=151</small></td><td data-sort="3.9745762711864407"><strong>3.97 / 5</strong><small>72.0% 4–5 · n=118</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor fee negotiation">Advisor fee negotiation</th><td data-sort="0.04266446462978255"><strong>155</strong><small>4.3%</small></td><td data-sort="26.95"><strong>26.9 h</strong><small>P90 68.8 h · n=155</small></td><td data-sort="86.1375"><strong>86.1 h</strong><small>P90 115.5 h · n=153</small></td><td data-sort="3.9741935483870967"><strong>3.97 avg</strong><small>616 total · 4 median</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · 0 msgs</small></td><td data-sort="0.06201550387596899"><strong>8</strong><small>6.2% · n=129</small></td><td data-sort="4.589473684210526"><strong>4.59 / 5</strong><small>100.0% 4–5 · n=95</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor service booking">Advisor service booking</th><td data-sort="0.02972749793559042"><strong>108</strong><small>3.0%</small></td><td data-sort="30.45"><strong>30.4 h</strong><small>P90 91.9 h · n=107</small></td><td data-sort="192.56472222222223"><strong>192.6 h</strong><small>P90 392.7 h · n=105</small></td><td data-sort="4.972222222222222"><strong>4.97 avg</strong><small>537 total · 5 median</small></td><td data-sort="0.5462962962962963"><strong>59</strong><small>54.6% · 67 msgs</small></td><td data-sort="0.020618556701030927"><strong>2</strong><small>2.1% · n=97</small></td><td data-sort="3.6097560975609757"><strong>3.61 / 5</strong><small>53.7% 4–5 · n=82</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Advisor assignment &amp; switching">Advisor assignment &amp; switching</th><td data-sort="0.02835122488301679"><strong>103</strong><small>2.8%</small></td><td data-sort="43.46666666666667"><strong>43.5 h</strong><small>P90 89.0 h · n=102</small></td><td data-sort="55.26361111111111"><strong>55.3 h</strong><small>P90 125.0 h · n=102</small></td><td data-sort="3.1262135922330097"><strong>3.13 avg</strong><small>322 total · 3 median</small></td><td data-sort="0.10679611650485436"><strong>11</strong><small>10.7% · 11 msgs</small></td><td data-sort="0.011494252873563218"><strong>1</strong><small>1.1% · n=87</small></td><td data-sort="3.0759493670886076"><strong>3.08 / 5</strong><small>35.4% 4–5 · n=79</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Filing penalty">Filing penalty</th><td data-sort="0.02284613267272227"><strong>83</strong><small>2.3%</small></td><td data-sort="37.33333333333333"><strong>37.3 h</strong><small>P90 79.1 h · n=82</small></td><td data-sort="51.64611111111111"><strong>51.6 h</strong><small>P90 138.9 h · n=82</small></td><td data-sort="3.5060240963855422"><strong>3.51 avg</strong><small>291 total · 4 median</small></td><td data-sort="0.14457831325301204"><strong>12</strong><small>14.5% · 12 msgs</small></td><td data-sort="0.014705882352941176"><strong>1</strong><small>1.5% · n=68</small></td><td data-sort="3.0847457627118646"><strong>3.08 / 5</strong><small>33.9% 4–5 · n=59</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Acknowledgment">Acknowledgment</th><td data-sort="0.02257087806220754"><strong>82</strong><small>2.3%</small></td><td data-sort="35.641666666666666"><strong>35.6 h</strong><small>P90 74.7 h · n=82</small></td><td data-sort="35.64666666666667"><strong>35.6 h</strong><small>P90 74.7 h · n=82</small></td><td data-sort="1.0"><strong>1.00 avg</strong><small>82 total · 1 median</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · 0 msgs</small></td><td data-sort="0.08695652173913043"><strong>6</strong><small>8.7% · n=69</small></td><td data-sort=""><strong>—</strong><small>0 rated</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Change bank details">Change bank details</th><td data-sort="0.02257087806220754"><strong>82</strong><small>2.3%</small></td><td data-sort="39.666666666666664"><strong>39.7 h</strong><small>P90 81.4 h · n=81</small></td><td data-sort="48.68055555555556"><strong>48.7 h</strong><small>P90 97.0 h · n=81</small></td><td data-sort="2.817073170731707"><strong>2.82 avg</strong><small>231 total · 3 median</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · 0 msgs</small></td><td data-sort="0.013157894736842105"><strong>1</strong><small>1.3% · n=76</small></td><td data-sort="3.4655172413793105"><strong>3.47 / 5</strong><small>55.2% 4–5 · n=58</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Advisor conduct &amp; preferences">Advisor conduct &amp; preferences</th><td data-sort="0.020919350399119185"><strong>76</strong><small>2.1%</small></td><td data-sort="46.96666666666667"><strong>47.0 h</strong><small>P90 101.1 h · n=75</small></td><td data-sort="50.72833333333333"><strong>50.7 h</strong><small>P90 122.7 h · n=75</small></td><td data-sort="2.9078947368421053"><strong>2.91 avg</strong><small>221 total · 3 median</small></td><td data-sort="0.039473684210526314"><strong>3</strong><small>3.9% · 3 msgs</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · n=65</small></td><td data-sort="3.28"><strong>3.28 / 5</strong><small>50.0% 4–5 · n=50</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor service delivery delay">Advisor service delivery delay</th><td data-sort="0.020368841178089733"><strong>74</strong><small>2.0%</small></td><td data-sort="34.55833333333334"><strong>34.6 h</strong><small>P90 95.6 h · n=74</small></td><td data-sort="219.085"><strong>219.1 h</strong><small>P90 471.6 h · n=73</small></td><td data-sort="4.8108108108108105"><strong>4.81 avg</strong><small>356 total · 5 median</small></td><td data-sort="0.7027027027027027"><strong>52</strong><small>70.3% · 61 msgs</small></td><td data-sort="0.02702702702702703"><strong>2</strong><small>2.7% · n=74</small></td><td data-sort="2.3877551020408165"><strong>2.39 / 5</strong><small>16.3% 4–5 · n=49</small></td></tr>
+<tr data-owner="By issuer"><th scope="row" data-sort="Payment reminder">Payment reminder</th><td data-sort="0.01981833195706028"><strong>72</strong><small>2.0%</small></td><td data-sort="28.65"><strong>28.6 h</strong><small>P90 80.2 h · n=72</small></td><td data-sort="48.68083333333333"><strong>48.7 h</strong><small>P90 125.7 h · n=72</small></td><td data-sort="3.5833333333333335"><strong>3.58 avg</strong><small>258 total · 4 median</small></td><td data-sort="0.1388888888888889"><strong>10</strong><small>13.9% · 10 msgs</small></td><td data-sort="0.014925373134328358"><strong>1</strong><small>1.5% · n=67</small></td><td data-sort="2.982142857142857"><strong>2.98 / 5</strong><small>35.7% 4–5 · n=56</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Third-party fee privacy">Third-party fee privacy</th><td data-sort="0.017891549683457197"><strong>65</strong><small>1.8%</small></td><td data-sort="35.95"><strong>36.0 h</strong><small>P90 104.0 h · n=65</small></td><td data-sort="44.53333333333333"><strong>44.5 h</strong><small>P90 117.5 h · n=65</small></td><td data-sort="2.876923076923077"><strong>2.88 avg</strong><small>187 total · 3 median</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · 0 msgs</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · n=51</small></td><td data-sort="3.6595744680851063"><strong>3.66 / 5</strong><small>61.7% 4–5 · n=47</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Refund status">Refund status</th><td data-sort="0.01568951279933939"><strong>57</strong><small>1.6%</small></td><td data-sort="42.483333333333334"><strong>42.5 h</strong><small>P90 105.6 h · n=57</small></td><td data-sort="53.34388888888889"><strong>53.3 h</strong><small>P90 125.9 h · n=57</small></td><td data-sort="3.1403508771929824"><strong>3.14 avg</strong><small>179 total · 3 median</small></td><td data-sort="0.05263157894736842"><strong>3</strong><small>5.3% · 3 msgs</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · n=57</small></td><td data-sort="2.4375"><strong>2.44 / 5</strong><small>18.8% 4–5 · n=32</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Credit status">Credit status</th><td data-sort="0.014588494357280485"><strong>53</strong><small>1.5%</small></td><td data-sort="30.766666666666666"><strong>30.8 h</strong><small>P90 70.2 h · n=53</small></td><td data-sort="52.02444444444444"><strong>52.0 h</strong><small>P90 110.2 h · n=53</small></td><td data-sort="3.547169811320755"><strong>3.55 avg</strong><small>188 total · 4 median</small></td><td data-sort="0.16981132075471697"><strong>9</strong><small>17.0% · 9 msgs</small></td><td data-sort="0.0196078431372549"><strong>1</strong><small>2.0% · n=51</small></td><td data-sort="3.024390243902439"><strong>3.02 / 5</strong><small>31.7% 4–5 · n=41</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Suspicious email">Suspicious email</th><td data-sort="0.010734929810074319"><strong>39</strong><small>1.1%</small></td><td data-sort="30.633333333333333"><strong>30.6 h</strong><small>P90 62.5 h · n=37</small></td><td data-sort="42.80583333333333"><strong>42.8 h</strong><small>P90 97.5 h · n=36</small></td><td data-sort="2.948717948717949"><strong>2.95 avg</strong><small>115 total · 3 median</small></td><td data-sort="0.05128205128205128"><strong>2</strong><small>5.1% · 2 msgs</small></td><td data-sort="0.0"><strong>0</strong><small>0.0% · n=34</small></td><td data-sort="4.291666666666667"><strong>4.29 / 5</strong><small>91.7% 4–5 · n=24</small></td></tr>
+          </tbody>
+          <tfoot><tr data-owner=""><th scope="row" data-sort="All tickets">All tickets</th><td data-sort="1.0"><strong>3,633</strong><small>100.0%</small></td><td data-sort="30.083333333333332"><strong>30.1 h</strong><small>P90 84.5 h · n=3,610</small></td><td data-sort="61.1775"><strong>61.2 h</strong><small>P90 211.1 h · n=3,589</small></td><td data-sort="3.562895678502615"><strong>3.56 avg</strong><small>12,944 total · 4 median</small></td><td data-sort="0.1896504266446463"><strong>689</strong><small>19.0% · 750 msgs</small></td><td data-sort="0.04507042253521127"><strong>144</strong><small>4.5% · n=3,195</small></td><td data-sort="3.5631188118811883"><strong>3.56 / 5</strong><small>58.4% 4–5 · n=2,424</small></td></tr></tfoot>
+        </table>
+      </div>
+      <p class="empty" hidden>No ticket types match these filters.</p>
+    </section>
+    
+    <section class="panel table-panel" aria-labelledby="outcome-title">
+      <div class="table-head"><h3 id="outcome-title">Responsibility, advisor requests and billing outcomes</h3><p class="sub" id="outcome-note">“Advisor asked” counts tickets, “Replies” counts answered requests over requests sent. Advisor asked and either outcome sort by rate. Refunds and credits are linked snapshot outcomes.</p></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="outcome-title">
+        <table id="outcome-table" class="metric-table" aria-labelledby="outcome-title" aria-describedby="outcome-note">
+          <thead><tr><th scope="col" data-kind="text"><button type="button">Ticket type</button></th><th scope="col" data-kind="text"><button type="button">Substantive owner</button></th><th scope="col" data-kind="number"><button type="button">Advisor asked</button></th><th scope="col" data-kind="number"><button type="button">Replies</button></th><th scope="col" data-kind="number"><button type="button">Advisor reply time</button></th><th scope="col" data-kind="number"><button type="button">Processed refunds</button></th><th scope="col" data-kind="number"><button type="button">Granted credits</button></th><th scope="col" data-kind="number"><button type="button">Either outcome</button></th></tr></thead>
+          <tbody>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor fee quote">Advisor fee quote</th><td data-sort="Advisor"><span class="badge advisor">Advisor</span></td><td data-sort="0.32719836400818"><strong>160</strong><small>32.7%</small></td><td data-sort="148"><strong>148 / 160</strong><small>12 unanswered</small></td><td data-sort="79.13291666666666"><strong>79.1 h</strong><small>P90 314.2 h · n=148</small></td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor response delay">Advisor response delay</th><td data-sort="Advisor"><span class="badge advisor">Advisor</span></td><td data-sort="0.5471204188481675"><strong>209</strong><small>54.7%</small></td><td data-sort="185"><strong>185 / 209</strong><small>24 unanswered</small></td><td data-sort="122.21222222222222"><strong>122.2 h</strong><small>P90 332.0 h · n=185</small></td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="110"><strong>110</strong></td><td data-sort="0.2879581151832461"><strong>110</strong><small>28.8%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Plan &amp; user access">Plan &amp; user access</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor invoice dispute">Advisor invoice dispute</th><td data-sort="Advisor"><span class="badge advisor">Advisor</span></td><td data-sort="0.3771043771043771"><strong>112</strong><small>37.7%</small></td><td data-sort="93"><strong>93 / 112</strong><small>19 unanswered</small></td><td data-sort="131.5675"><strong>131.6 h</strong><small>P90 373.8 h · n=93</small></td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Plan cost &amp; retention">Plan cost &amp; retention</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="69"><strong>69</strong></td><td data-sort="0.26744186046511625"><strong>69</strong><small>26.7%</small></td></tr>
+<tr data-owner="By issuer"><th scope="row" data-sort="Possible duplicate charge">Possible duplicate charge</th><td data-sort="By issuer"><span class="badge mixed">By issuer</span><small class="multi">132 Advisor<br>60 Klarbuch<br>57 Klarbuch triage</small></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="130"><strong>130</strong><small>11 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.5220883534136547"><strong>130</strong><small>52.2%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Cancellation">Cancellation</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="By issuer"><th scope="row" data-sort="Invoice explanation">Invoice explanation</th><td data-sort="By issuer"><span class="badge mixed">By issuer</span><small class="multi">156 Advisor<br>28 Klarbuch<br>9 Klarbuch triage</small></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="App how-to">App how-to</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor fee negotiation">Advisor fee negotiation</th><td data-sort="Advisor"><span class="badge advisor">Advisor</span></td><td data-sort="1.0"><strong>155</strong><small>100.0%</small></td><td data-sort="153"><strong>153 / 155</strong><small>2 unanswered</small></td><td data-sort="50.666666666666664"><strong>50.7 h</strong><small>P90 75.7 h · n=153</small></td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor service booking">Advisor service booking</th><td data-sort="Advisor"><span class="badge advisor">Advisor</span></td><td data-sort="0.9907407407407407"><strong>107</strong><small>99.1%</small></td><td data-sort="101"><strong>101 / 107</strong><small>6 unanswered</small></td><td data-sort="91.05833333333334"><strong>91.1 h</strong><small>P90 264.3 h · n=101</small></td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Advisor assignment &amp; switching">Advisor assignment &amp; switching</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Filing penalty">Filing penalty</th><td data-sort="Advisor"><span class="badge advisor">Advisor</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Acknowledgment">Acknowledgment</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Change bank details">Change bank details</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Advisor conduct &amp; preferences">Advisor conduct &amp; preferences</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Advisor"><th scope="row" data-sort="Advisor service delivery delay">Advisor service delivery delay</th><td data-sort="Advisor"><span class="badge advisor">Advisor</span></td><td data-sort="1.0"><strong>74</strong><small>100.0%</small></td><td data-sort="70"><strong>70 / 74</strong><small>4 unanswered</small></td><td data-sort="120.36291666666666"><strong>120.4 h</strong><small>P90 412.8 h · n=70</small></td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="By issuer"><th scope="row" data-sort="Payment reminder">Payment reminder</th><td data-sort="By issuer"><span class="badge mixed">By issuer</span><small class="multi">44 Advisor<br>28 Klarbuch</small></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Third-party fee privacy">Third-party fee privacy</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Refund status">Refund status</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Credit status">Credit status</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+<tr data-owner="Klarbuch"><th scope="row" data-sort="Suspicious email">Suspicious email</th><td data-sort="Klarbuch"><span class="badge klarbuch">Klarbuch</span></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td><td data-sort="0"><strong>0 / 0</strong><small>0 unanswered</small></td><td data-sort="">—</td><td data-sort="0"><strong>0</strong><small>0 pending</small></td><td data-sort="0"><strong>0</strong></td><td data-sort="0.0"><strong>0</strong><small>0.0%</small></td></tr>
+          </tbody>
+          <tfoot><tr data-owner=""><th scope="row" data-sort="All tickets">All tickets</th><td data-sort=""><small class="multi">1,920 Advisor<br>1,647 Klarbuch<br>66 Klarbuch triage</small></td><td data-sort="0.22488301679053124"><strong>817</strong><small>22.5%</small></td><td data-sort="750"><strong>750 / 817</strong><small>67 unanswered</small></td><td data-sort="79.89972222222222"><strong>79.9 h</strong><small>P90 310.6 h · n=750</small></td><td data-sort="130"><strong>130</strong><small>11 pending</small></td><td data-sort="179"><strong>179</strong></td><td data-sort="0.08505367464905036"><strong>309</strong><small>8.5%</small></td></tr></tfoot>
+        </table>
+      </div>
+      <p class="empty" hidden>No ticket types match these filters.</p>
+    </section>
+    
+  </section>
+  <section id="methods" class="methods" aria-labelledby="method-title">
+    <h2 class="section-title" id="method-title">Methodology</h2>
+    <details open>
+      <summary>Snapshot scope and data coverage</summary>
+      <div class="body">
+        <p>All 3,633 unique tickets in <code>source/snapshot.db</code>, created from <code>2025-01-01 07:03:30</code> through <code>2025-09-14 15:27:59</code> inclusive, using the dataset’s timestamps. All channels, languages, and statuses are included. Related events use all records in the snapshot, including records after a ticket’s resolution. This is a historical sample.</p>
+        <p>First-response timing is available for 3,610 tickets. Resolution timing is available for 3,589 tickets and includes 596 with status “escalated” and a resolution timestamp. 44 tickets have status “open.” 2,424 tickets have a satisfaction score. The cross-ticket proxy has 3,195 eligible tickets. All tickets were classified and all related records used here joined to a ticket.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Metric definitions and denominators</summary>
+      <div class="body">
+        <dl>
+          <dt>Volume</dt><dd>One row per <code>tickets.ticket_id</code> and one primary type per ticket. Share uses all 3,633 tickets.</dd>
+          <dt>First response and resolution</dt><dd>Elapsed hours from the recorded <code>first_response_minutes</code> and from <code>resolved_at − created_at</code>. Each statistic uses available observations for that metric. P90 is the 90th percentile, calculated by linear interpolation.</dd>
+          <dt>Messages</dt><dd>All <code>ticket_messages</code> rows, including initial customer messages and every agent or customer reply. Mean uses all tickets in the type.</dd>
+          <dt>In-thread chase</dt><dd>Tickets with a later customer message explicitly saying they were still waiting for an answer, using the recurring chase text in this snapshot. The same ticket can have more than one chase message. Initial messages and courtesy replies are excluded. Rate uses all tickets in the type. This captures the recognizable wording in this file.</dd>
+          <dt>New ticket within 30 days</dt><dd>A proxy for cross-ticket repeat contact. The same normalized requester email and company opened an earlier ticket of the same type in the preceding 30 days. A missing company is grouped only with other missing-company records for the same email. The first 30 days of ticket creation are omitted from the rate denominator and can supply the earlier contact. Similar tickets may concern different issues. Related tickets can change type or requester.</dd>
+          <dt>Satisfaction</dt><dd>Mean recorded score on a 1–5 scale, and share of ratings that are 4 or 5. Both use rated tickets only. An em dash indicates no observations.</dd>
+          <dt>Advisor request rate</dt><dd>Distinct tickets with at least one <code>advisor_requests</code> record divided by tickets of that type. Answer counts are request records with <code>answered_at</code> populated. Unanswered indicates no answer recorded in the snapshot.</dd>
+          <dt>Advisor reply time</dt><dd>Hours from <code>sent_at</code> to <code>answered_at</code>, on answered requests only. The 67 unanswered requests are excluded from both percentiles.</dd>
+          <dt>Refund and credit outcomes</dt><dd>Distinct tickets joined by ticket ID to a refund with <code>processed_at</code> or credit with <code>granted_at</code>. A refund row with no processing timestamp is pending in this report. The combined rate uses the union of processed-refund and granted-credit tickets over all tickets of the type. All 130 processed refunds were recorded after the linked ticket’s resolution timestamp.</dd>
+        </dl>
+      </div>
+    </details>
+    <details>
+      <summary>Classification and ownership rules</summary>
+      <div class="body">
+        <p>Rules use the normalized subject and opening description and are evaluated in the order below. Ownership describes who can answer or take the substantive action. Klarbuch receives the support contact and may chase the advisor or explain records to the customer. An owner label does not indicate the CRM assignee or prove an advisor was contacted.</p>
+        <p>For issuer-dependent billing types, invoice references in the opening or subject are joined to <code>invoices</code> using invoice ID and company. Possible duplicate charges can also use a company-matched refund → payment → invoice link. The recorded issuer owns the bill. Cases without a verified single issuer are listed as Klarbuch triage. Refund-status follow-ups go to Klarbuch support to establish the issuer and check the existing refund.</p>
+        <p>Klarbuch handles the app, plan, customer account and advisor assignment or complaints. The advisor sets fees, bills for advisor services, handles fulfillment and filings, and answers tax questions. Klarbuch can help navigate service booking and check billing or filing details. A reported duplicate charge is a ticket intent.</p>
+        <dl style="margin-top: 13px"><dt>Advisor response delay</dt><dd>My tax advisor is not answering / Still waiting for my advisor / No answer from the advisor</dd>
+<dt>Advisor service delivery delay</dt><dd>Subject ends in “nothing happened”</dd>
+<dt>Filing penalty</dt><dd>Late filing penalty</dd>
+<dt>Advisor fee negotiation</dt><dd>Can our advisor do a better price?</dd>
+<dt>Advisor service booking</dt><dd>Ordering an advisor service, including questions on costs</dd>
+<dt>Advisor fee quote</dt><dd>Price for / Price question / What does it cost? / service questions whose opening asks what it costs with the advisor</dd>
+<dt>Possible duplicate charge</dt><dd>Charged twice, with or without an invoice reference or amount</dd>
+<dt>Refund status</dt><dd>Where is my refund? / Refund not received</dd>
+<dt>Credit status</dt><dd>Question about my credit / Credit not applied? / Promised credit</dd>
+<dt>Payment reminder</dt><dd>Payment reminder / Reminder although paid / Reminder for paid invoice?</dd>
+<dt>Advisor invoice dispute</dt><dd>Disputed price, previous quote, quantity or tier in a service invoice, including invoice-ID subjects with a dispute in the opening</dd>
+<dt>Invoice explanation</dt><dd>Invoice plus an invoice ID, or account inquiry asking what the last invoice was for</dd>
+<dt>Cancellation</dt><dd>Cancelling my subscription / Thinking of cancelling everything</dd>
+<dt>Plan cost &amp; retention</dt><dd>Honestly, this is too expensive / competitor is much cheaper</dd>
+<dt>Plan &amp; user access</dt><dd>Plan questions, seat limits, adding users, or account inquiry about the plan or next payment</dd>
+<dt>Advisor assignment &amp; switching</dt><dd>Changing my tax advisor, or account inquiry about the assigned advisor or their contact details</dd>
+<dt>Advisor conduct &amp; preferences</dt><dd>Complaint about my advisor / I want a German advisor</dd>
+<dt>App how-to</dt><dd>Quick how-to question</dd>
+<dt>Change bank details</dt><dd>Urgent: change our bank details</dd>
+<dt>Suspicious email</dt><dd>Is this email from you?</dd>
+<dt>Third-party fee privacy</dt><dd>Question about another customer’s advisor fees</dd>
+<dt>Acknowledgment</dt><dd>Thanks, all sorted</dd></dl>
+      </div>
+    </details>
+  </section>
+</main>
+<footer><div class="wrap"><span>Data source <code>source/snapshot.db</code></span><a href="https://weekend-alpha-presentations.fdeskool.com/event-day/">Klarbuch event-day brief · ownership context</a></div></footer>
+<script>
+const filterBar = document.querySelector(".filters");
+const query = document.querySelector("#type-query");
+const owner = document.querySelector("#type-owner");
+const tables = Array.from(document.querySelectorAll(".metric-table"));
+const totalTypes = tables[0].tBodies[0].rows.length;
+filterBar.hidden = false;
+
+function renderFilteredRows() {
+  const term = query.value.trim().toLowerCase();
+  let shown = 0;
+  for (const [tableIndex, table] of tables.entries()) {
+    let visible = 0;
+    for (const row of table.tBodies[0].rows) {
+      const matches = row.cells[0].textContent.toLowerCase().includes(term) &&
+        (!owner.value || row.dataset.owner === owner.value);
+      row.hidden = !matches;
+      if (matches) visible++;
+    }
+    if (tableIndex === 0) shown = visible;
+    table.closest(".table-panel").querySelector(".empty").hidden = visible > 0;
+  }
+  document.querySelector("#type-count").textContent = shown + " of " + totalTypes + " types";
+}
+query.addEventListener("input", renderFilteredRows);
+owner.addEventListener("change", renderFilteredRows);
+
+for (const table of tables) {
+  const headers = Array.from(table.tHead.rows[0].cells);
+  for (const [index, head] of headers.entries()) {
+    const button = head.querySelector("button");
+    if (!button) continue;
+    button.addEventListener("click", () => {
+      const current = head.getAttribute("aria-sort");
+      const defaultDirection = head.dataset.kind === "text" ? "ascending" : "descending";
+      const direction = current === "ascending" ? "descending" : current === "descending" ? "ascending" : defaultDirection;
+      for (const header of headers) header.removeAttribute("aria-sort");
+      head.setAttribute("aria-sort", direction);
+      const body = table.tBodies[0];
+      const rows = Array.from(body.rows);
+      rows.sort((a, b) => {
+        const left = a.cells[index].dataset.sort;
+        const right = b.cells[index].dataset.sort;
+        if (left === "" && right !== "") return 1;
+        if (right === "" && left !== "") return -1;
+        const result = head.dataset.kind === "text" ? left.localeCompare(right) : Number(left) - Number(right);
+        return result * (direction === "ascending" ? 1 : -1) ||
+          a.cells[0].textContent.localeCompare(b.cells[0].textContent);
+      });
+      body.append(...rows);
+    });
+  }
+}
+</script>
+</body>
+</html>
