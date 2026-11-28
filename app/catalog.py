@@ -120,11 +120,14 @@ def load_catalog(path):
             raise ValueError("Invalid advisor catalog hash or document type")
         if Path(row["source"]).is_absolute() or ".." in Path(row["source"]).parts:
             raise ValueError("Advisor PDF paths must be relative to the original directory")
+        for key in ("valid_from", "valid_until"):
+            if row.get(key) is not None:
+                date.fromisoformat(row[key])
         if status == "approved":
-            start = date.fromisoformat(row["valid_from"])
-            until = date.fromisoformat(row["valid_until"])
-            if not row.get("advisor_id") or start > until:
-                raise ValueError("Approved PDFs need an advisor and applicable dates")
+            # An empty valid_until means the list holds until the same advisor's next list.
+            if not row.get("advisor_id") or not row.get("valid_from") or (
+                    row.get("valid_until") and row["valid_from"] > row["valid_until"]):
+                raise ValueError("Approved PDFs need an advisor and a start date")
     return rows
 
 
