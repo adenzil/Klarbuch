@@ -1,0 +1,146 @@
+[
+  {
+    "advisor_id": "ADV-028",
+    "source": "2024-01 price list Wagner.pdf",
+    "sha256": "abb593b37d1e68f9caa0e0ae4ef5a4a5f0e86f397c736fa00d47061828040989",
+    "document_type": "fee_agreement",
+    "valid_from": "2024-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-065",
+    "source": "Fee_agreement_annex1_Hartmann.pdf",
+    "sha256": "1dfc2c421892b110198e831c6d32d2e359ec6d053e41c65104e65384ac47c3b4",
+    "document_type": "fee_agreement",
+    "valid_from": null,
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-042",
+    "source": "Fee_agreement_annex1_Schaefer.pdf",
+    "sha256": "56efc9f68dc84e997ad89eac4507285f28b7684a70012a681913504a56022713",
+    "document_type": "fee_agreement",
+    "valid_from": "2025-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-041",
+    "source": "Fee_schedule Friedrich Tax Consultancy 2024-01.pdf",
+    "sha256": "44dca778308dadcb321c7c53e878d0e942f0c5061d0e57e4ee1ce373dda3d4b1",
+    "document_type": "fee_schedule",
+    "valid_from": null,
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-013",
+    "source": "fischer_tax_advisors-pricelist-2025.pdf",
+    "sha256": "a2176f32b49494dc0887c4e7c4a9e6ba279474beecea876f84b8743e5966ec81",
+    "document_type": "fee_agreement",
+    "valid_from": null,
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-065",
+    "source": "hartmann_tax_advisors-pricelist-2024.pdf",
+    "sha256": "178d6afd5c3be5ee2a60a7b4553f2b70cfdd019a5155f30474289eaca1b5e1c5",
+    "document_type": "fee_agreement",
+    "valid_from": "2024-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-063",
+    "source": "lang_tax_partnership-pricelist-2025.pdf",
+    "sha256": "e868478719d597bb25d4e3c58c97f00e31880fd322c9c1e9840c408277b0b608",
+    "document_type": "fee_agreement",
+    "valid_from": "2025-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-041",
+    "source": "Price_list_Friedrich_2025.pdf",
+    "sha256": "2c0647991ab2f4ffa23d24776f49237c6864ac76ecdbc112ccf4f601f13e9f2a",
+    "document_type": "fee_schedule",
+    "valid_from": null,
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-049",
+    "source": "Price_list_Lehmann_2024.pdf",
+    "sha256": "c0cfbf57fb24ec913ec39ebd2b8805c37a4233415b203127e0822faec4053bbe",
+    "document_type": "fee_agreement",
+    "valid_from": null,
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-030",
+    "source": "scan_3922.pdf",
+    "sha256": "4a2071f4d4baf3a50e0165daed5d04463d78b0479fda7762c1eae49d140737f0",
+    "document_type": "fee_agreement",
+    "valid_from": "2025-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-054",
+    "source": "scan_6497.pdf",
+    "sha256": "505ea343fa7117831203878da4d5656591eb7d564be150340a71be2705eca0c3",
+    "document_type": "unknown",
+    "valid_from": null,
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-026",
+    "source": "scan_7133.pdf",
+    "sha256": "1a332bd91962aa13e4b63e5a8ed12ac9f5f5ff4ccda326d83f4bc30e79ec4cf7",
+    "document_type": "fee_schedule",
+    "valid_from": "2025-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-090",
+    "source": "scan_7432.pdf",
+    "sha256": "405a57e51bd9ec456b90977c83f297f5b2ac3890bb22a10fbe0284437686ab41",
+    "document_type": "fee_agreement",
+    "valid_from": "2025-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-080",
+    "source": "scan_7698.pdf",
+    "sha256": "a9d31c0f4c84e10453a1639917199d20cdf5a6a8b1426ec5bc8984c41d6bfdd9",
+    "document_type": "fee_agreement",
+    "valid_from": "2025-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-078",
+    "source": "scan_9466.pdf",
+    "sha256": "99606b58d2c9ac8cb4b9475a5404dc106824a0a9da258eeba5c7b0190edc83a8",
+    "document_type": "fee_agreement",
+    "valid_from": "2025-01-01",
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  },
+  {
+    "advisor_id": "ADV-023",
+    "source": "Services and prices - Günther Tax Advisors.pdf",
+    "sha256": "305e2911ecb9d7a8d029caa19086db68491b5a701d91976c2a62305766c76e99",
+    "document_type": "fee_schedule",
+    "valid_from": null,
+    "valid_until": null,
+    "review_status": "identity_reviewed"
+  }
+]

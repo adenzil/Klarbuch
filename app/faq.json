@@ -1,0 +1,35 @@
+{
+  "plan-seat-limit": {
+    "title": "User limits by plan",
+    "intent": "plan",
+    "kind": "seat_limit",
+    "status": "draft",
+    "matches": "\\b(?:users?|seats?|team members?)\\b",
+    "source": "plans.max_users"
+  },
+  "plan-details": {
+    "title": "What my Klarbuch plan includes",
+    "intent": "plan",
+    "kind": "plan_details",
+    "status": "draft",
+    "matches": "\\b(?:plan|included|includes|entitlements?)\\b",
+    "source": "plans.included and the dated company subscription"
+  },
+  "billing-issuers": {
+    "title": "Klarbuch invoices and advisor invoices",
+    "intent": "app",
+    "kind": "static",
+    "status": "draft",
+    "matches": "\\b(?:issuer|issues?|find|see|download|where)\\b.{0,60}\\binvoices?\\b|\\binvoices?\\b.{0,50}\\b(?:issuer|issued|find|see|download|where)\\b",
+    "answer": "Open Settings > Billing > Invoices to see who issued each invoice. Klarbuch bills for the bookkeeping subscription. Your independent tax advisor bills separately for advisor services.",
+    "source": "source/app-screens/02-settings-billing.png and the event-day brief"
+  },
+  "invoice-explanation": {
+    "title": "Viewing an invoice and its issuer",
+    "intent": "billing",
+    "kind": "invoice",
+    "status": "draft",
+    "matches": "\\binvoice\\b.*\\b(?:issuer|issued|gross|total|amount|who|explain)\\b|\\b(?:issuer|issued|gross|total|amount|who|explain)\\b.*\\binvoice\\b",
+    "source": "source/app-screens/02-settings-billing.png and the company invoice"
+  }
+}

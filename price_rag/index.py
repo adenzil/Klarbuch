@@ -193,6 +193,16 @@ def sources(database: Path = DEFAULT_DB) -> list[dict]:
         """)]
 
 
+def first_pages(database: Path = DEFAULT_DB) -> list[dict]:
+    """Read original document identities and indexed first pages for catalog review."""
+    with closing(_open_index(database)) as conn:
+        return [dict(row) for row in conn.execute("""
+            SELECT d.source, d.sha256, d.heading_hint, p.text, p.extraction
+            FROM documents AS d LEFT JOIN pages AS p ON p.source = d.source AND p.page = 1
+            ORDER BY d.source
+        """)]
+
+
 def _match_expression(query: str) -> str:
     tokens = re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", query).lower())[:48]
     terms = [f'"{token}"' for token in dict.fromkeys(tokens) if token not in QUESTION_WORDS]

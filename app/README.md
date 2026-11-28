@@ -1,0 +1,76 @@
+# Klarbuch Live Triage
+
+A Python 3.11+ webhook service for the [discovery plan](../analysis/discovery-plan.md). The Vercel AI Gateway classifies a redacted subject and opening message with a strict intent schema. The app checks approved FAQ entries and trusted records before preparing a substantive reply. Unclear or sensitive tickets go to Klarbuch support by priority. Advisor fee drafts stay in the protected worklist for review.
+
+## Run the app
+
+Run from the repository root. Local mode uses SQLite and the existing read-only `price_rag` search. Build its index separately if needed. See [index setup](../price_rag/README.md).
+
+```sh
+export QUEUE=https://weekend-alpha.fdeskool.com
+export TEAM_ID=tm_...                   # Team dashboard identifier
+export CRM_API_KEY=...                   # Team bearer key
+export CRM_WEBHOOK_SECRET=...            # Team webhook signing secret
+export AI_GATEWAY_API_KEY=...            # Or VERCEL_OIDC_TOKEN
+export TRIAGE_DASHBOARD_PASSWORD=...    # Basic Auth username is support
+export POSTHOG_PROJECT_TOKEN=...         # Optional PostHog project token
+python3 -m app
+```
+
+- The service listens on `127.0.0.1:8000` by default. Put it behind an HTTPS ingress and register `POST /webhook` in the team dashboard. `GET /healthz` checks queue storage. Open `/analytics` for the protected priority worklist, backlog age, in-progress events, proposed drafts, citations and reply counts.
+- With `TEAM_ID`, the local queue uses `.triage/<TEAM_ID>.sqlite3`. Without it, it uses `.triage/queue.sqlite3`. Set `TRIAGE_DB` for a different file. Use a fresh queue for a new exercise run that reuses ticket IDs. Vercel supplies inference. Deploy the webhook and worker processes on an always-on host.
+- `QUEUE` selects the workshop API origin. The existing `CRM_BASE_URL` setting takes precedence when present. The team ID scopes the default local queue, while `CRM_API_KEY` and `CRM_WEBHOOK_SECRET` authenticate API requests and webhook deliveries. `CRM_POLL_SECONDS` defaults to 30. Set it to 0 to disable polling. `AI_GATEWAY_MODEL` defaults to `openai/gpt-4.1-mini`. `SNAPSHOT_DB`, `PRICE_RAG_DB`, and `ADVISOR_PDF_DIR` can override the local data paths.
+- Shadow mode is the default. It processes new events, records proposals, and can use draft FAQs for review. It records the disposition of shadow events without replaying them when write switches are enabled. Enable `CRM_ENABLE_REPLY=1`, `CRM_ENABLE_ESCALATE=1`, and `CRM_ENABLE_ACK=1` only for the authorized environment. Acknowledgments require escalation. `CRM_ACK_CHANNELS` defaults to `email`. Explicitly enable `CRM_ENABLE_CLOSE=1` if customer-confirmed closure is in scope.
+- CRM replies and escalations are tested as CRM actions. Before enabling acknowledgments outside the sandbox, verify the production CRM actually delivers its email replies and that agents monitor the resulting escalations. The workshop API exposes escalation without a named queue or assignee field. The duty lead uses the priority-sorted worklist to assign an agent.
+
+## Run independent webhook and worker replicas
+
+Set the same `TRIAGE_QUEUE_DSN` on each process for a given team. Use a dedicated PostgreSQL database or schema on that connection. Install the PostgreSQL driver with `python3 -m pip install -r app/requirements.txt`.
+
+```sh
+python3 -m app --role web --host 0.0.0.0
+python3 -m app --role poller
+python3 -m app --role worker --workers 8
+```
+
+Place the webhook signing secret on web replicas, the CRM key on pollers and workers, and the Vercel key on workers. Run the worker command on additional hosts or in additional processes with the same queue DSN and write switches. The default `all` role starts the web server, a poller and four workers when configured for local development. PostgreSQL uses a connection pool per process. Set `TRIAGE_DB_POOL_SIZE` to fit the database connection budget. Use SQLite on a single host with local storage.
+
+Webhook intake verifies the signature and commits one deduplicated queue insert before returning 200. The endpoint is independent of agent availability and provider latency. Workers claim separate tickets concurrently. Events already in the queue for the same ticket run in sequence, including retries. If an agent disappears, another can reclaim its ticket after a 90-second lease. CRM actions keep the same payload and idempotency key across retries. The poller has a shared reservation and commits each recovered event page with its cursor.
+
+Use webhook latency, oldest pending age, PostHog queue wait, and measured CRM and model latency to size workers. At 200 tickets per minute, a six-second processing time needs about 20 active worker slots before allowing for retries or headroom. Use the database and provider quotas when adding replicas.
+
+## Workshop API checks
+
+- The signed body is the raw POST body. The service uses the documented timestamp and HMAC format and deduplicates by stable event ID. Queue outages return a retryable non-2xx response.
+- The poller reads `/events` with `after` and a page size of 500 and advances to the documented `next_after`. Ticket reads use the latest thread. Record lookups use the team bearer token and a single company filter.
+- The outbox sends `reply`, `escalate` or `close` using the required `Idempotency-Key` of at most 200 characters. It checks the returned ticket, action ID and status. Changed tickets are held for review. The fallback writes the acknowledgment before escalation to preserve the intended CRM status.
+
+[Workshop API reference](https://weekend-alpha.fdeskool.com/llms.txt) · [CRM OpenAPI](https://weekend-alpha.fdeskool.com/openapi.json) · [Vercel structured output](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/structured-outputs)
+
+## Maintain the FAQ and advisor catalog
+
+- **FAQ.** Use the recurring intents and gaps in Live Triage to propose new articles. Verify each answer against the product or policy source, test any navigation steps, and have Support Operations approve the article. Edit `faq.json` or point `FAQ_PATH` at the reviewed catalog. Each entry needs an ID, title, intent, kind, source and status. Add a verified HTTPS `public_url` when available and effective dates for time-bound terms. Seed entries start as drafts. The worker loads the catalog at startup.
+- **Advisor PDFs.** The catalog ships 16 identity-reviewed seeds from the matching review. Identity review does not approve validity dates or fee terms. Generate a review list from indexed first pages and the historical advisor directory. The command outputs candidates and corroborating signals, keeps competing versions, and flags uncertain or OCR pages for comparison with the rendered originals.
+
+```sh
+python3 -m app.catalog > /tmp/klarbuch-advisor-review.json
+```
+
+Review the matches and mark a document `approved` only after confirming the advisor, original PDF and SHA-256, document type, and inclusive `valid_from` and `valid_until`. Supply the reviewed catalog through `ADVISOR_CATALOG_PATH`. You can pass the same catalog through `--existing` on later proposal runs to carry forward unchanged identities and approvals. If a document changes, review the new hash. An approved fee schedule or agreement may include a manually verified `quotes` object keyed by `fee-vat`, `fee-payroll`, `fee-annual` or `fee-bookkeeping`. Each term includes `page`, the exact indexed `excerpt`, `amount_eur`, `basis` (`net` or `gross`), and `conditions`. An OCR term also needs `visual_verified: true` after comparing the rendered page. Only a matching, unambiguous approved source produces a draft. Multiple applicable versions are linked for review. For price quotes referring to a past period or unspecified conflicting terms, verify the date with support.
+
+## Evals and observability
+
+```sh
+python3 -m unittest app.test_triage -v
+python3 -m app.evals
+python3 -m app.evals --live-model
+python3 -m app.evals --live-model --posthog
+```
+
+To reproduce the queue load test, set `TRIAGE_TEST_POSTGRES_DSN` to an isolated test database with permission to create a temporary schema and run `python3 -m unittest app.test_queue_integration -v`. It starts an independent webhook process and two worker processes, checks ordering and lease recovery, and measures 200 signed requests per burst against a local mock CRM.
+
+The offline suite uses synthetic tickets and fixed classifier results, so it measures routing rules and answer grounding. The live option runs the same synthetic prompts through Vercel. Use `--cases` for additional de-identified holdout cases. The JSON rows use the order `[case_id, subject, description, [intent, topic, confidence, ambiguous, optional_language], expected_outcome, expected_answer_excerpt]`. A run fails below 95% correct or on any unexpected substantive answer. Neither mode writes to the CRM. The release gate in the discovery work calls for a larger, independently reviewed holdout before enabling replies.
+
+PostHog defaults to the EU ingest host. Set `POSTHOG_HOST` for a different region. The project receives model latency, token counts and error status through `$ai_generation`, plus `klarbuch_ticket_decision`, `klarbuch_crm_action`, `klarbuch_job_retry`, `klarbuch_poll_error` and optionally `klarbuch_eval_run`. These events use anonymous identifiers and omit ticket IDs, prompts, model responses, contact details, amounts and source text. Compare CRM actions with state `sent` or `reconciled` for actual reply counts. Use the SQLite worklist for ticket-level review.
+
+[PostHog capture](https://posthog.com/docs/product-analytics/capture-events) · [PostHog AI Observability](https://posthog.com/docs/ai-observability/installation/manual-capture)
