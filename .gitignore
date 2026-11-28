@@ -1,0 +1,5 @@
+*/price-lists.sqlite3
+*/.price-index-*/
+*/.venv/
+*/__pycache__/
+*/.DS_Store
