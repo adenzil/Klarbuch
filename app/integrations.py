@@ -128,8 +128,12 @@ class Gateway:
             "something in the app or who does what, fee for the price of a tax advisor service, billing for "
             "invoices, due dates, payment reminders or debits, advisor for assigned advisor identity, delays or tax help, restricted "
             "for fraud, disputes, refunds, discounts, credits, penalties, advisor changes or other customers' data, "
-            "and other otherwise. Pick the topic that matches the question, or other. Flag vague and multi-issue "
-            "tickets ambiguous. For fee, set service to the advisor service named by the customer, in their words; "
+            "and other otherwise. Pick the topic that matches the question, or other. "
+            "Mark ambiguous true when the main intent cannot be determined or the customer asks for independent "
+            "outcomes that need different workflows. Related details about one plan are a single request. If asked "
+            "about both inclusions and cost for the same plan, use intent plan and topic plan-details. If asked only "
+            "about the subscription price, use plan-prices. For fee, set service to the advisor service named by "
+            "the customer, in their words; "
             "otherwise an empty string. Confidence estimates intent and topic between 0 and 1. "
             "Return only the requested fields.\nTopics:\n" + topics), redacted_text, properties, trace_id, 200)
         if (raw["intent"] not in INTENTS or raw["topic"] not in self.topics
