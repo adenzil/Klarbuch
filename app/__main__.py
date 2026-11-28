@@ -275,7 +275,8 @@ def main():
                           history=store.sent_replies)
         snapshot_draft = None
         if starts_worker and gateway_key and env.get("TRIAGE_SNAPSHOT_DRAFTS", "1") == "1":
-            snapshot_draft = partial(draft_ticket, records.snapshot, key=gateway.key, model=gateway.model)
+            snapshot_draft = partial(draft_ticket, records.snapshot, key=gateway.key, model=gateway.model,
+                                     records=records)
         policy = Policy(gateway.classify, records, faq, include_drafts=not any_writes, answer_fee=gateway.answer_fee,
                         snapshot_draft=snapshot_draft)
         worker = Worker(store, crm, policy, telemetry, **flags,

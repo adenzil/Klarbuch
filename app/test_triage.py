@@ -251,7 +251,7 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.store.recent()[0]["outcome"], "answer")
         self.assertEqual(self.store.recent()[0]["state"], "done")
 
-    def test_fallback_acknowledges_then_escalates_with_different_keys(self):
+    def test_handoff_escalates_directly_without_acknowledgment(self):
         self.accept()
         self.policy.decide.return_value = Decision("handoff", "P2", "billing_review", "billing")
         def record(_, action, body, key):
@@ -260,9 +260,8 @@ class QueueTests(unittest.TestCase):
         self.crm.action.side_effect = record
         self.worker(ack_enabled=True, escalate_enabled=True).run_one()
         calls = self.crm.action.call_args_list
-        self.assertEqual([call.args[1] for call in calls], ["reply", "escalate"])
-        self.assertIn("get back to you shortly", calls[0].args[2])
-        self.assertNotEqual(calls[0].args[3], calls[1].args[3])
+        self.assertEqual([call.args[1] for call in calls], ["escalate"])
+        self.assertNotIn("get back to you shortly", calls[0].args[2])
 
     def test_escalation_body_carries_reason_facts_and_next_action(self):
         self.accept()

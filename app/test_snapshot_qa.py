@@ -22,8 +22,14 @@ class SnapshotTests(unittest.TestCase):
             CREATE TABLE payments(payment_id, invoice_id, company_id, created_at, amount_eur, status);
             CREATE TABLE refunds(refund_id, payment_id, company_id, amount_eur, requested_at, processed_at, reason);
             CREATE TABLE companies(company_id, advisor_id);
-            CREATE TABLE advisors(advisor_id, name, firm, email, phone);
-            CREATE TABLE advisor_requests(request_id, ticket_id, company_id, sent_at, answered_at, question);
+            CREATE TABLE advisors(advisor_id, name, title, firm, city, email, phone, languages);
+            CREATE TABLE advisor_requests(request_id, ticket_id, advisor_id, company_id, sent_at, answered_at, question);
+            CREATE TABLE advisor_contracts(contract_id, company_id, advisor_id, service_code, service_name, started_at,
+                                           ended_at);
+            CREATE TABLE addon_orders(order_id, company_id, advisor_id, service_code, service_name, description,
+                                      quantity, unit_price_eur, ordered_at, due_date, delivered_at, prepaid);
+            CREATE TABLE invoice_items(item_id, invoice_id, description, service_code, quantity, unit_price_eur,
+                                       amount_eur, order_id);
             CREATE TABLE credits(credit_id, company_id, percent, months, granted_at, note);
             INSERT INTO plans VALUES ('P-1', 'Business', 49, 490, 3, 3, 'VAT export');
             INSERT INTO plans VALUES ('P-2', 'Pro', 99, 990, 10, 99, 'Unlimited bank accounts');
@@ -36,9 +42,23 @@ class SnapshotTests(unittest.TestCase):
             INSERT INTO refunds VALUES ('REF-1', 'PAY-1', 'CO-1', 119, '2025-01-13', '2025-01-21', 'private reason');
             INSERT INTO refunds VALUES ('REF-2', 'PAY-1', 'CO-2', 119, '2025-01-13', '2025-01-21', 'private reason');
             INSERT INTO companies VALUES ('CO-1', 'AD-1'), ('CO-2', 'AD-2'), ('CO-3', 'AD-MISSING');
-            INSERT INTO advisors VALUES ('AD-1', 'Avery Sample', 'Example Tax', 'avery@example.com', '+49 30 12345678');
-            INSERT INTO advisors VALUES ('AD-2', 'Jordan Sample', 'Other Tax', 'jordan@example.com', '+49 30 98765432');
-            INSERT INTO advisor_requests VALUES ('REQ-1', 'TK-1', 'CO-1', '2025-01-10', '2025-01-12', 'private question');
+            INSERT INTO advisors VALUES ('AD-1', 'Avery Sample', 'Tax advisor', 'Example Tax', 'Berlin',
+                                         'avery@example.com', '+49 30 12345678', 'English, German');
+            INSERT INTO advisors VALUES ('AD-2', 'Jordan Sample', 'Tax advisor', 'Other Tax', 'Ulm',
+                                         'jordan@example.com', '+49 30 98765432', 'English');
+            INSERT INTO advisor_requests VALUES ('REQ-1', 'TK-1', 'AD-1', 'CO-1', '2025-01-10', '2025-01-12', 'private question');
+            INSERT INTO advisor_requests VALUES ('REQ-2', 'TK-9', 'AD-1', 'CO-1', '2025-01-20', '2025-02-03', 'private question');
+            INSERT INTO advisor_contracts VALUES ('CT-1', 'CO-1', 'AD-1', 'S01', 'VAT advance return', '2024-01-01', NULL);
+            INSERT INTO advisor_contracts VALUES ('CT-2', 'CO-1', 'AD-1', 'S02', 'Payroll', '2024-01-01', '2024-12-31');
+            INSERT INTO advisor_contracts VALUES ('CT-3', 'CO-2', 'AD-2', 'S01', 'VAT advance return', '2024-01-01', NULL);
+            INSERT INTO addon_orders VALUES ('ORD-1', 'CO-1', 'AD-1', 'S03', 'Annual financial statements',
+                                             'Annual financial statements 2024', 1, 1200, '2025-01-05', '2025-02-01',
+                                             '2025-01-30', 0);
+            INSERT INTO addon_orders VALUES ('ORD-2', 'CO-1', 'AD-1', 'S10', 'Objection proceedings',
+                                             'Objection proceedings 2024', 1, 350, '2025-02-10', '2025-03-01', NULL, 1);
+            INSERT INTO addon_orders VALUES ('ORD-3', 'CO-2', 'AD-2', 'S10', 'Objection proceedings',
+                                             'Other company', 1, 350, '2025-02-10', '2025-03-01', NULL, 1);
+            INSERT INTO invoice_items VALUES ('IT-1', 'INV-1', 'Klarbuch Business - Month 2025-01', NULL, 1, 100, 100, NULL);
             INSERT INTO credits VALUES ('C-1', 'CO-1', 10, 3, '2025-02-01', 'private note');
         """)
         self.db = db
@@ -47,18 +67,20 @@ class SnapshotTests(unittest.TestCase):
         public = snapshot_qa.SnapshotTools(self.path)
         private = snapshot_qa.SnapshotTools(self.path, "CO-1")
         self.assertEqual([tool["function"]["name"] for tool in public.definitions()], ["list_plans"])
-        self.assertEqual(len(private.definitions()), 7)
+        self.assertEqual(len(private.definitions()), 9)
         with self.assertRaises(ValueError):
             public.execute("list_invoices", {})
         with self.assertRaises(ValueError):
             private.execute("list_invoices", {"company_id": "CO-2"})
         self.assertIsNone(private.execute("get_invoice_activity", {"invoice_id": "INV-2"})["data"])
 
-    def test_tax_advisor_returns_the_scoped_historical_assignment(self):
-        tools = snapshot_qa.SnapshotTools(self.path, "CO-1")
+    def test_tax_advisor_returns_contact_details_and_services(self):
+        tools = snapshot_qa.SnapshotTools(self.path, "CO-1", as_of="2025-06-01")
         self.assertEqual(tools.execute("get_tax_advisor", {}), {
-            "tables": ["companies", "advisors"],
-            "data": {"name": "Avery Sample", "firm": "Example Tax", "current_assignment_verified": False},
+            "tables": ["companies", "advisors", "advisor_contracts"],
+            "data": {"name": "Avery Sample", "title": "Tax advisor", "firm": "Example Tax", "city": "Berlin",
+                     "email": "avery@example.com", "phone": "+49 30 12345678", "languages": "English, German",
+                     "services": ["VAT advance return"], "current_assignment_verified": True},
         })
         for arguments in ({"company_id": "CO-2"}, {"advisor_id": "AD-2"}):
             with self.assertRaises(ValueError):
@@ -81,7 +103,8 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual([r["refund_id"] for r in refunds], ["REF-1"])
         self.assertIsNone(refunds[0]["processed_at"])
         self.assertNotIn("reason", refunds[0])
-        self.assertEqual(result["tables"], ["invoices", "payments", "refunds"])
+        self.assertEqual(result["tables"], ["invoices", "invoice_items", "payments", "refunds"])
+        self.assertEqual(result["data"]["lines"]["rows"][0]["description"], "Klarbuch Business - Month 2025-01")
 
     def test_dates_and_result_limits(self):
         tools = snapshot_qa.SnapshotTools(self.path, "CO-1")
@@ -93,6 +116,7 @@ class SnapshotTests(unittest.TestCase):
             tools.execute("list_invoices", {"from_date": "2025-03-01", "through_date": "2025-02-01"})
         first = tools.execute("list_advisor_requests", {"through_date": "2025-01-11"})["data"]["rows"][0]
         self.assertIsNone(first["answered_at"])
+        self.assertIsNone(first["days_to_answer"])
         self.assertNotIn("question", first)
         self.assertEqual(tools.execute("list_credits", {"through_date": "2025-01-31"})["data"]["rows"], [])
         self.db.executemany("INSERT INTO credits VALUES (?, 'CO-1', 10, 3, '2025-02-01', 'private')",
@@ -107,6 +131,76 @@ class SnapshotTests(unittest.TestCase):
         tools = snapshot_qa.SnapshotTools(self.path, "CO-2")
         self.assertIsNotNone(tools.execute("get_subscription", {"on_date": "2025-04-01"})["data"])
         self.assertIsNone(tools.execute("get_subscription", {"on_date": "2035-01-01"})["data"])
+
+    def test_subscription_after_the_snapshot_is_labelled_with_next_renewal(self):
+        data = snapshot_qa.SnapshotTools(self.path, "CO-2", as_of="2025-06-20").execute(
+            "get_subscription", {"on_date": "2025-06-20"})["data"]
+        self.assertEqual((data["name"], data["price_eur"], data["billing_cycle"]), ("Pro", 99, "monthly"))
+        self.assertEqual(data["state_recorded_through"], "2025-04-01")
+        self.assertEqual(data["next_renewal_date"], "2025-07-01")
+        self.assertEqual(snapshot_qa.next_renewal("annual", "2024-05-29", "2025-12-25"), "2026-05-29")
+        self.assertEqual(snapshot_qa.next_renewal("monthly", "2023-01-31", "2026-02-10"), "2026-02-28")
+        self.assertIsNone(snapshot_qa.next_renewal("weekly", "2023-01-31", "2026-02-10"))
+
+    def test_advisor_contracts_and_requests_are_company_wide_with_contacts(self):
+        tools = snapshot_qa.SnapshotTools(self.path, "CO-1", as_of="2025-06-01", ticket_id="TK-NEW")
+        contracts = tools.execute("get_advisor_contracts", {})["data"]["rows"]
+        self.assertEqual([(row["service_name"], row["email"]) for row in contracts],
+                         [("VAT advance return", "avery@example.com")])
+        old = tools.execute("get_advisor_contracts", {"on_date": "2024-06-01"})["data"]["rows"]
+        self.assertEqual([row["service_name"] for row in old], ["VAT advance return", "Payroll"])
+        requests = tools.execute("list_advisor_requests", {})["data"]["rows"]
+        self.assertEqual([(row["request_id"], row["days_to_answer"]) for row in requests],
+                         [("REQ-2", 14), ("REQ-1", 2)])
+
+    def test_addon_orders_show_status_and_advisor_contact(self):
+        tools = snapshot_qa.SnapshotTools(self.path, "CO-1", as_of="2025-06-01")
+        rows = tools.execute("list_addon_orders", {})["data"]["rows"]
+        self.assertEqual([(row["order_id"], row["status"], row["prepaid"]) for row in rows],
+                         [("ORD-2", "overdue", True), ("ORD-1", "delivered", False)])
+        self.assertEqual(rows[0]["advisor"]["phone"], "+49 30 12345678")
+        early = tools.execute("list_addon_orders", {"through_date": "2025-01-20"})["data"]["rows"]
+        self.assertEqual([(row["order_id"], row["status"], row["delivered_at"]) for row in early],
+                         [("ORD-1", "open", None)])
+
+    def test_live_crm_rows_are_merged_when_the_worker_records_are_passed(self):
+        from .integrations import Records
+
+        class LiveCRM:
+            def records(self, table, company):
+                return {"invoices": [{"invoice_id": "R-ADV-9-1", "company_id": company, "issuer": "advisor",
+                                      "issue_date": "2025-12-01", "gross_eur": 46.0}]}.get(table, [])
+
+            def records_by(self, table, field, value):
+                return [{"item_id": "IT-9", "invoice_id": value, "description": "Payroll 2025-11", "quantity": 1,
+                         "unit_price_eur": 38.66, "amount_eur": 38.66}] if table == "invoice_items" else []
+
+        tools = snapshot_qa.SnapshotTools(self.path, "CO-1", as_of="2025-12-25",
+                                          records=Records(self.path, LiveCRM(), None, ()))
+        data = tools.execute("get_invoice_activity", {"invoice_id": "R-ADV-9-1"})["data"]
+        self.assertEqual(data["invoice"]["gross_eur"], 46.0)
+        self.assertEqual(data["lines"]["rows"][0]["description"], "Payroll 2025-11")
+
+    def test_draft_tools_follow_the_handoff_reason_and_intent(self):
+        chosen = []
+
+        def fake(tools, question, **_):
+            chosen.append(sorted(tools.allowed))
+            return {"answer": None, "sources": []}
+
+        ticket = {"ticket_id": "TK-NEW", "company_id": "CO-1", "subject": "Plan", "description": "Which plan?"}
+        with patch("app.snapshot_qa.answer_question", side_effect=fake):
+            for reason, intent in (("uncertain_intent", "plan"), ("advisor_identity_review", "advisor"),
+                                   ("fee_scope_missing", "fee"), ("advisor_followup", "advisor")):
+                snapshot_qa.draft_ticket(self.path, ticket, "", "2025-06-01", reason, intent, key="k", model="m")
+            self.assertEqual(snapshot_qa.draft_ticket(self.path, ticket, "", "2025-06-01", "requires_support_policy",
+                                                      "restricted", key="k", model="m"), "")
+        self.assertEqual(chosen, [
+            ["get_subscription", "list_plans"],
+            ["get_advisor_contracts", "get_tax_advisor", "list_advisor_requests"],
+            ["get_advisor_contracts", "list_addon_orders"],
+            ["get_advisor_contracts", "get_tax_advisor", "list_addon_orders", "list_advisor_requests"],
+        ])
 
     def test_plan_catalog_normalizes_unlimited_bank_accounts(self):
         tools = snapshot_qa.SnapshotTools(self.path)

@@ -20,8 +20,8 @@ python3 -m app
 - The service listens on `127.0.0.1:8000` by default. Put it behind an HTTPS ingress and register `POST /webhook` in the team dashboard. `GET /healthz` checks queue storage. Open `/analytics` for the protected priority worklist, backlog age, in-progress events, proposed drafts, citations and reply counts.
 - With `TEAM_ID`, the local queue uses `.triage/<TEAM_ID>.sqlite3`. Without it, it uses `.triage/queue.sqlite3`. Set `TRIAGE_DB` for a different file. Use a fresh queue for a new exercise run that reuses ticket IDs. Vercel supplies inference. Deploy the webhook and worker processes on an always-on host.
 - `QUEUE` selects the workshop API origin. The existing `CRM_BASE_URL` setting takes precedence when present. The team ID scopes the default local queue, while `CRM_API_KEY` and `CRM_WEBHOOK_SECRET` authenticate API requests and webhook deliveries. `CRM_POLL_SECONDS` defaults to 30. Set it to 0 to disable polling. `AI_GATEWAY_MODEL` defaults to `openai/gpt-4.1-mini`. `SNAPSHOT_DB`, `PRICE_RAG_DB`, and `ADVISOR_PDF_DIR` can override the local data paths.
-- Shadow mode is the default when no write switch is set, so a local run never writes to the CRM by accident. For the pilot run the agent acts alone (fix plan, decision 1): enable the write switches below. Shadow mode processes new events, records proposals, and can use draft FAQs for review. It records the disposition of shadow events without replaying them when write switches are enabled. Enable `CRM_ENABLE_REPLY=1`, `CRM_ENABLE_ESCALATE=1`, and `CRM_ENABLE_ACK=1` only for the authorized environment. Acknowledgments require escalation. `CRM_ACK_CHANNELS` defaults to `email`. Explicitly enable `CRM_ENABLE_CLOSE=1` if customer-confirmed closure is in scope.
-- CRM replies and escalations are tested as CRM actions. Before enabling acknowledgments outside the sandbox, verify the production CRM actually delivers its email replies and that agents monitor the resulting escalations. The workshop API exposes escalation without a named queue or assignee field. The duty lead uses the priority-sorted worklist to assign an agent.
+- Shadow mode is the default when no write switch is set, so a local run never writes to the CRM by accident. For the pilot run the agent acts alone (fix plan, decision 1): enable the write switches below. Shadow mode processes new events, records proposals, and can use draft FAQs for review. It records the disposition of shadow events without replaying them when write switches are enabled. Enable `CRM_ENABLE_REPLY=1` and `CRM_ENABLE_ESCALATE=1` only for the authorized environment. Handoffs are escalated directly with no acknowledgment reply to the customer; `CRM_ENABLE_ACK` and `CRM_ACK_CHANNELS` no longer send anything. Explicitly enable `CRM_ENABLE_CLOSE=1` if customer-confirmed closure is in scope.
+- CRM replies and escalations are tested as CRM actions. Before enabling escalation outside the sandbox, verify that agents monitor the resulting escalations. The workshop API exposes escalation without a named queue or assignee field. The duty lead uses the priority-sorted worklist to assign an agent.
 
 ## Run independent webhook and worker replicas
 
@@ -43,7 +43,7 @@ Use webhook latency, oldest pending age, PostHog queue wait, and measured CRM an
 
 - The signed body is the raw POST body. The service uses the documented timestamp and HMAC format and deduplicates by stable event ID. Queue outages return a retryable non-2xx response.
 - The poller reads `/events` with `after` and a page size of 500 and advances to the documented `next_after`. Ticket reads use the latest thread. Record lookups use the team bearer token and a single company filter.
-- The outbox sends `reply`, `escalate` or `close` using the required `Idempotency-Key` of at most 200 characters. It checks the returned ticket, action ID and status. Changed tickets are held for review. The fallback writes the acknowledgment before escalation to preserve the intended CRM status.
+- The outbox sends `reply`, `escalate` or `close` using the required `Idempotency-Key` of at most 200 characters. It checks the returned ticket, action ID and status. Changed tickets are held for review.
 
 [Workshop API reference](https://weekend-alpha.fdeskool.com/llms.txt) · [CRM OpenAPI](https://weekend-alpha.fdeskool.com/openapi.json) · [Vercel structured output](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/structured-outputs)
 
@@ -58,21 +58,23 @@ python3 -m app.snapshot_qa --company-id '<verified-company-id>' \
   "Which invoices were issued in August 2025, and which were from the advisor?"
 ```
 
-| Tool | Snapshot evidence |
+| Tool | Evidence |
 | --- | --- |
 | `list_plans` | Historical catalog prices, limits and features |
-| `get_subscription` | Subscription and plan applicable on a given date |
+| `get_subscription` | Subscription and plan on a date, the date the state is recorded through, the derived next renewal date and the latest Klarbuch invoice |
 | `list_invoices` | Invoice issuer, billing period, due date, and net, VAT and gross amounts |
-| `get_invoice_activity` | An invoice and its linked payments and refund history, with an optional date cutoff |
+| `get_invoice_activity` | An invoice with its lines, linked payments and refund history, with an optional date cutoff |
 | `list_credits` | Recorded credit dates, percentages and duration |
-| `get_tax_advisor` | Name and firm of the advisor listed on the historical company record |
-| `list_advisor_requests` | Request dates and whether an answer had been recorded |
+| `get_tax_advisor` | The company's advisor with title, firm, city, email, phone and languages, the services on active contracts, and whether the contracts confirm the assignment |
+| `get_advisor_contracts` | Advisor per service on a date, with each advisor's contact details |
+| `list_addon_orders` | Services ordered from the advisor: order, due and delivery dates, status (delivered, overdue, open), prepaid flag, price and advisor contact |
+| `list_advisor_requests` | All of the company's earlier advisor requests, whether an answer was recorded and how many days it took |
 
 `SnapshotTools.definitions()` supplies the AI Gateway tool schemas and `SnapshotTools.execute()` runs the named query. Each lookup opens SQLite read-only and uses bound arguments. The operator fixes the company before the model runs. Without a company, the model can only use the plan catalog. Lists show up to 20 records and flag when more exist. For subscription lookups, the latest observed invoice issue or subscription start date bounds the available history. The command returns a draft and the tools and tables consulted. If every lookup is empty, it returns a review reason. For missing or conflicting evidence, support checks the CRM or confirms with the advisor. Use the CRM for current account state and the approved policy for actions.
 
 The CRM records API exposes advisor contracts. Support should confirm the current primary assignment when using the historical name. [Workshop API reference](https://weekend-alpha.fdeskool.com/llms.txt)
 
-The CRM worker uses these tools for eligible handoffs. It binds the company and date from the ticket, limits the tools to the reason for the handoff, and shows any draft in the protected worklist under **Draft or evidence**. Support confirms the facts before replying. Set `TRIAGE_SNAPSHOT_DRAFTS=0` to disable draft generation in the worker.
+The CRM worker uses these tools for eligible handoffs. It binds the company and date from the ticket and passes its own records, so rows the CRM releases live (subscriptions, advisor contracts, add-on orders, invoices, invoice items, payments) are merged over the snapshot. It limits the tools to the reason for the handoff (advisor, price and order reasons included; for unclear, unapproved-FAQ and non-English tickets the classifier intent picks the tools), and shows any draft in the protected worklist under **Draft or evidence**. Support confirms the facts before replying. Set `TRIAGE_SNAPSHOT_DRAFTS=0` to disable draft generation in the worker.
 
 The snapshot includes 10,644 invoices issued between January 1 and September 14, 2025, across both issuers and all companies. The discovery plan found 53 inconsistent or incorrect answers in its 256 billing answers reviewed. For a support review pilot, compare handling time and factual correctness against manual lookup on the same historical questions. Over the first week, aim for 90% factual correctness and a 20% reduction in median evidence lookup time, including review. Track incomplete-evidence cases separately.
 

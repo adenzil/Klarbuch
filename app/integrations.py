@@ -17,7 +17,7 @@ DEFAULT_MODEL = "openai/gpt-4.1-mini"
 LOG = logging.getLogger(__name__)
 LIVE_TABLES = {
     "subscriptions": "subscription_id", "advisor_contracts": "contract_id",
-    "invoices": "invoice_id", "payments": "payment_id",
+    "invoices": "invoice_id", "payments": "payment_id", "addon_orders": "order_id",
 }
 SERVICE_CODES = {"fee-vat": "S01", "fee-payroll": "S02", "fee-annual": "S03", "fee-bookkeeping": "S07"}
 # Decision 3: price answers come from the retrieved pages and are checked in code, so a document needs a

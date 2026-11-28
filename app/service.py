@@ -107,14 +107,10 @@ class Worker:
         suffix = "" if not event.message_id else "-" + event.id
         if decision.outcome == "answer" and self.enabled["answer"]:
             actions.append(("first-reply" if not suffix else "reply" + suffix, "reply", decision.body))
-        if decision.outcome == "handoff":
-            ticket = view["ticket"]
-            if (self.enabled["ack"] and decision.allow_ack and not event.message_id
-                    and ticket.get("channel") in self.ack_channels and ticket.get("requester_email")
-                    and decision.language in ACKNOWLEDGMENTS):
-                actions.append(("first-reply", "reply", ACKNOWLEDGMENTS[decision.language]))
-            if self.enabled["handoff"]:
-                actions.append(("escalate" + suffix, "escalate", escalation_note(decision)))
+        # A handoff is escalated directly. The agent no longer sends the generic "Thanks for contacting
+        # Klarbuch" acknowledgment first: customers read it as a non-answer and wrote back to say so.
+        if decision.outcome == "handoff" and self.enabled["handoff"]:
+            actions.append(("escalate" + suffix, "escalate", escalation_note(decision)))
         if decision.outcome == "close" and self.enabled["close"]:
             actions.append(("close" + suffix, "close", ""))
         self.store.prepare(job, decision, view["ticket"].get("company_id"), actions,
