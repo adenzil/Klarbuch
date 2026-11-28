@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="750" viewBox="0 0 1220 750" role="img" aria-labelledby="title description">
+  <title id="title">Support agent architecture</title>
+  <desc id="description">The Support Queue CRM delivers or replays events. The AI agent reads tickets and consults the approved FAQ, the advisor price-list index, and company records with local history. It sends reply, close, or escalate actions to the CRM. Klarbuch support receives escalations.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#38766E"/></marker>
+    <marker id="handoff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A56B35"/></marker>
+    <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; fill: #18302E; }
+    .title { font-size: 34px; font-weight: 720; letter-spacing: -0.7px; }
+    .subtitle { font-size: 16px; fill: #49625F; }
+    .group-title { font-size: 19px; font-weight: 700; }
+    .card-title { font-size: 19px; font-weight: 690; }
+    .body { font-size: 14.5px; fill: #49625F; }
+    .endpoint { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; fill: #087366; }
+    .decision { font-size: 17px; font-weight: 670; }
+    .edge-label { font-size: 13px; font-weight: 640; fill: #087366; }
+    .warm-label { font-size: 13px; font-weight: 660; fill: #86521F; }
+    .note { font-size: 14px; fill: #49625F; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1220" height="750" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.35"/>
+  <text class="title" x="44" y="61" text-anchor="start">Support agent architecture</text>
+  <text class="subtitle" x="45" y="93" text-anchor="start">CRM entry points, the agent’s three sources of truth, and the human handoff.</text>
+  <rect x="44" y="125" width="899" height="164" rx="15" fill="#F4F8F7" stroke="#D8E6E2" stroke-width="1.35"/>
+  <text class="group-title" x="63" y="155" text-anchor="start">Support Queue CRM</text>
+  <rect x="62" y="173" width="264" height="96" rx="12" fill="#FFFFFF" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="79" y="202" text-anchor="start">Webhook and event feed</text>
+  <text class="body" x="79" y="226" text-anchor="start">Signed ticket events</text>
+  <text class="endpoint" x="79" y="247" text-anchor="start">GET /events?after=…</text>
+  <rect x="347" y="173" width="264" height="96" rx="12" fill="#FFFFFF" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="364" y="202" text-anchor="start">Ticket and messages</text>
+  <text class="body" x="364" y="226" text-anchor="start">Current thread, state and actions</text>
+  <text class="endpoint" x="364" y="247" text-anchor="start">GET /tickets/{id}</text>
+  <rect x="632" y="173" width="293" height="96" rx="12" fill="#FFFFFF" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="649" y="202" text-anchor="start">Ticket actions</text>
+  <text class="body" x="649" y="226" text-anchor="start">Reply, close or escalate</text>
+  <text class="endpoint" x="649" y="247" text-anchor="start">POST /tickets/{id}/actions</text>
+  <rect x="986" y="173" width="190" height="96" rx="12" fill="#FBF1E2" stroke="#D7B58F" stroke-width="1.35"/>
+  <text class="card-title" x="1003" y="202" text-anchor="start">Klarbuch support</text>
+  <text class="body" x="1003" y="226" text-anchor="start">Receives escalations</text>
+  <text class="body" x="1003" y="247" text-anchor="start">Owns the next action</text>
+  <polyline points="925,225 985,225" fill="none" stroke="#A56B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#handoff)"/>
+  <text class="warm-label" x="955" y="211" text-anchor="middle">Escalate</text>
+  <polyline points="194,269 194,365" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="207" y="322" text-anchor="start">Deliver or replay events</text>
+  <polyline points="479,365 479,269" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="493" y="322" text-anchor="start">Read ticket state</text>
+  <polyline points="779,365 779,269" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="793" y="322" text-anchor="start">Submit chosen action</text>
+  <rect x="44" y="365" width="1132" height="139" rx="15" fill="#EAF5F1" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="group-title" x="63" y="395" text-anchor="start">AI support agent</text>
+  <rect x="62" y="413" width="345" height="74" rx="12" fill="#FFFFFF" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="79" y="442" text-anchor="start">Classify intent and risk</text>
+  <text class="body" x="79" y="466" text-anchor="start">Interpret the ticket and customer follow-ups</text>
+  <rect x="431" y="413" width="358" height="74" rx="12" fill="#FFFFFF" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="448" y="442" text-anchor="start">Resolve company and evidence</text>
+  <text class="body" x="448" y="466" text-anchor="start">Look up applicable facts and earlier promises</text>
+  <rect x="813" y="413" width="345" height="74" rx="12" fill="#FFFFFF" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="830" y="442" text-anchor="start">Apply action rules</text>
+  <text class="body" x="830" y="466" text-anchor="start">Check evidence and choose the CRM action</text>
+  <polyline points="214,504 214,574" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text class="edge-label" x="227" y="546" text-anchor="start">Look up approved answer</text>
+  <polyline points="610,504 610,574" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text class="edge-label" x="623" y="546" text-anchor="start">Retrieve cited pages</text>
+  <polyline points="1005,504 1005,574" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text class="edge-label" x="1018" y="546" text-anchor="start">Match company facts</text>
+  <rect x="44" y="574" width="341" height="150" rx="12" fill="#F4F8F7" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="61" y="603" text-anchor="start">Approved FAQ</text>
+  <text class="body" x="61" y="627" text-anchor="start">Klarbuch product and support policy</text>
+  <text class="body" x="61" y="648" text-anchor="start">Plans, limits, app steps and invoice ownership</text>
+  <text class="body" x="61" y="669" text-anchor="start">Based on the plans table and app screens</text>
+  <rect x="404" y="574" width="372" height="150" rx="12" fill="#F4F8F7" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="421" y="603" text-anchor="start">Advisor price index (RAG)</text>
+  <text class="body" x="421" y="627" text-anchor="start">Advisor price-list PDFs, with OCR for scans</text>
+  <text class="endpoint" x="421" y="648" text-anchor="start">price_rag</text>
+  <text class="body" x="421" y="669" text-anchor="start">Scope by advisor and applicable date</text>
+  <text class="body" x="421" y="690" text-anchor="start">Return PDF page, fee terms and VAT basis</text>
+  <rect x="795" y="574" width="381" height="150" rx="12" fill="#F4F8F7" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="812" y="603" text-anchor="start">Customer records and history</text>
+  <text class="endpoint" x="812" y="627" text-anchor="start">snapshot.db + GET /records/{table}</text>
+  <text class="body" x="812" y="648" text-anchor="start">Pre-cutoff facts plus later CRM records</text>
+  <text class="body" x="812" y="669" text-anchor="start">Local history of earlier replies by company</text>
+  <text class="body" x="812" y="690" text-anchor="start">Check refunds, credits and advisor requests</text>
+</svg>

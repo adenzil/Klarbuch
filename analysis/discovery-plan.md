@@ -75,9 +75,11 @@ Candidates from the findings, to be chosen:
 
 ### Architecture
 
-Diagram TBD with Alister. Parts it has to show: the CRM (webhook, events, tickets, actions), the AI agent, the FAQ, the advisor knowledge base (RAG over the price lists), the customer records (`snapshot.db` and the CRM records endpoint), and the person who receives escalations.
+![Support agent architecture showing the CRM, AI agent, approved FAQ, advisor price index, customer records and Klarbuch support handoff](diagrams/support-agent-architecture.svg)
 
-What the CRM API allows: read events and tickets, read records created after the cutoff, and take one of three actions per ticket. There is no search by company, so the agent keeps its own history per company.
+The CRM lets the agent read events, tickets and records created after the cutoff and submit `reply`, `close` or `escalate` actions. The ticket endpoint looks up a ticket by ID, so the agent keeps its own history of earlier replies and promises by company.
+
+![Ticket decision flow showing when the agent closes after customer confirmation, escalates to support or replies from verified evidence](diagrams/ticket-decision-flow.svg)
 
 ## 3. Rollout
 

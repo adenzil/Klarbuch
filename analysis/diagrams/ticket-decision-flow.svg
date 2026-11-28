@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="930" viewBox="0 0 1220 930" role="img" aria-labelledby="title description">
+  <title id="title">Ticket decision flow</title>
+  <desc id="description">On a ticket or customer follow-up event, the agent checks intent, company and urgency. It closes only after explicit confirmation that no help is needed. Risks, policy exceptions or missing evidence are escalated. A substantive reply requires complete, applicable evidence.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#38766E"/></marker>
+    <marker id="handoff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A56B35"/></marker>
+    <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; fill: #18302E; }
+    .title { font-size: 34px; font-weight: 720; letter-spacing: -0.7px; }
+    .subtitle { font-size: 16px; fill: #49625F; }
+    .group-title { font-size: 19px; font-weight: 700; }
+    .card-title { font-size: 19px; font-weight: 690; }
+    .body { font-size: 14.5px; fill: #49625F; }
+    .endpoint { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; fill: #087366; }
+    .decision { font-size: 17px; font-weight: 670; }
+    .edge-label { font-size: 13px; font-weight: 640; fill: #087366; }
+    .warm-label { font-size: 13px; font-weight: 660; fill: #86521F; }
+    .note { font-size: 14px; fill: #49625F; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1220" height="930" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.35"/>
+  <text class="title" x="44" y="61" text-anchor="start">Ticket decision flow</text>
+  <text class="subtitle" x="45" y="93" text-anchor="start">The agent replies from verified evidence, escalates exceptions, and closes only after customer confirmation.</text>
+  <rect x="235" y="125" width="438" height="72" rx="12" fill="#F4F8F7" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="252" y="154" text-anchor="start">Receive a ticket or customer follow-up</text>
+  <text class="body" x="252" y="178" text-anchor="start">Verify the event and read the current CRM thread</text>
+  <polyline points="454,197 454,220" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="235" y="220" width="438" height="72" rx="12" fill="#F4F8F7" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="252" y="249" text-anchor="start">Classify intent and identify the company</text>
+  <text class="body" x="252" y="273" text-anchor="start">Check intent, urgency and any earlier promise</text>
+  <polyline points="454,292 454,319" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <polygon points="454,319 700,371 454,423 208,371" fill="#EAF5F1" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="decision" x="454" y="367" text-anchor="middle">Did the customer confirm</text>
+  <text class="decision" x="454" y="387" text-anchor="middle">they need no more help?</text>
+  <polyline points="700,371 819,371" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="760" y="359" text-anchor="middle">Yes</text>
+  <rect x="820" y="333" width="355" height="76" rx="12" fill="#F4F8F7" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="837" y="362" text-anchor="start">Close in CRM</text>
+  <text class="body" x="837" y="386" text-anchor="start">Customer explicitly confirms no further help</text>
+  <polyline points="454,423 454,448" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="466" y="442" text-anchor="start">No</text>
+  <polygon points="454,448 700,502 454,556 208,502" fill="#EAF5F1" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="decision" x="454" y="498" text-anchor="middle">Risk, policy exception</text>
+  <text class="decision" x="454" y="518" text-anchor="middle">or human action required?</text>
+  <polyline points="700,502 819,502" fill="none" stroke="#A56B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#handoff)"/>
+  <text class="warm-label" x="737" y="489" text-anchor="middle">Yes</text>
+  <rect x="820" y="451" width="355" height="116" rx="12" fill="#FBF1E2" stroke="#D7B58F" stroke-width="1.35"/>
+  <text class="card-title" x="837" y="480" text-anchor="start">Escalate in CRM</text>
+  <text class="body" x="837" y="504" text-anchor="start">Fraud, abuse or unavailable policy</text>
+  <text class="body" x="837" y="525" text-anchor="start">Missing records or conflicting evidence</text>
+  <text class="body" x="837" y="546" text-anchor="start">Klarbuch support owns the next action</text>
+  <polyline points="454,556 454,584" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="466" y="575" text-anchor="start">No</text>
+  <rect x="235" y="584" width="438" height="94" rx="12" fill="#F4F8F7" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="252" y="613" text-anchor="start">Retrieve and check the relevant facts</text>
+  <text class="body" x="252" y="637" text-anchor="start">FAQ, scoped advisor price pages or customer records</text>
+  <text class="body" x="252" y="658" text-anchor="start">Check earlier replies and promises for the same company</text>
+  <polyline points="454,678 454,701" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <polygon points="454,701 700,753 454,805 208,753" fill="#EAF5F1" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="decision" x="454" y="749" text-anchor="middle">Is the answer supported by</text>
+  <text class="decision" x="454" y="769" text-anchor="middle">complete, applicable evidence?</text>
+  <polyline points="700,753 789,753 789,502" fill="none" stroke="#A56B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="789" cy="502" r="3.5" fill="#A56B35"/>
+  <text class="warm-label" x="714" y="740" text-anchor="start">No</text>
+  <polyline points="454,805 454,831" fill="none" stroke="#38766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="466" y="823" text-anchor="start">Yes</text>
+  <rect x="235" y="831" width="438" height="73" rx="12" fill="#EAF5F1" stroke="#AFCBC4" stroke-width="1.35"/>
+  <text class="card-title" x="252" y="860" text-anchor="start">Send a substantive CRM reply</text>
+  <text class="body" x="252" y="884" text-anchor="start">Answer from the verified source and cite it when applicable</text>
+</svg>
