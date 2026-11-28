@@ -1,35 +1,175 @@
 {
   "plan-seat-limit": {
-    "title": "User limits by plan",
+    "title": "How many users does my plan include?",
     "intent": "plan",
     "kind": "seat_limit",
-    "status": "draft",
-    "matches": "\\b(?:users?|seats?|team members?)\\b",
-    "source": "plans.max_users"
+    "status": "approved",
+    "matches": "\\b(?:users?|seats?|team members?|colleagues?)\\b",
+    "source": "plans.max_users and the company subscription"
+  },
+  "plan-bank-accounts": {
+    "title": "How many bank accounts can I connect?",
+    "intent": "plan",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\bbank accounts?\\b|\\baccounts?\\b",
+    "source": "plans.included and source/app-screens/04-banking.png",
+    "answer": "Start includes 1 bank account, Business 3 and Pro unlimited. The Banking page shows how many you use, for example \"1 of 3 bank accounts used on your plan\"."
   },
   "plan-details": {
-    "title": "What my Klarbuch plan includes",
+    "title": "What does my plan include?",
     "intent": "plan",
     "kind": "plan_details",
-    "status": "draft",
-    "matches": "\\b(?:plan|included|includes|entitlements?)\\b",
-    "source": "plans.included and the dated company subscription"
+    "status": "approved",
+    "matches": "\\b(?:plan|included|includes|include|entitlements?|features?)\\b",
+    "source": "plans.included and the company subscription"
+  },
+  "plan-payroll": {
+    "title": "Is payroll included in my plan?",
+    "intent": "plan",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:payroll|salary|salaries|wages?|lohn\\w*)\\b",
+    "source": "plans.included and invoice_items (all payroll lines are on advisor invoices)",
+    "answer": "Payroll accounting is not part of any Klarbuch plan. It is a service of your tax advisor, who bills it on their own invoice. The Pro plan includes payroll data import."
+  },
+  "plan-prices": {
+    "title": "What does each plan cost?",
+    "intent": "plan",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:price|prices|cost|costs|pay|fee)\\b|\\bhow much\\b",
+    "source": "plans, subscriptions.price_eur, invoices and source/app-screens/02-settings-billing.png",
+    "answer": "Start costs 19 € per month or 190 € per year, Business 49 € or 490 €, and Pro 99 € or 990 €. These prices are net. Klarbuch invoices add 19% VAT, so Business monthly is 49.00 € net plus 9.31 € VAT, 58.31 € in total."
+  },
+  "plan-change": {
+    "title": "How do I change my plan?",
+    "intent": "plan",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:change|upgrade|downgrade|switch)\\b.{0,40}\\bplan\\b|\\bplan\\b.{0,40}\\b(?:change|upgrade|downgrade)\\b",
+    "source": "source/app-screens/02-settings-billing.png",
+    "answer": "Go to Settings > Billing > Change plan. Plan changes apply from the next billing period. Upgrades apply immediately with a pro-rata charge."
+  },
+  "cancel-subscription": {
+    "title": "How do I cancel my subscription, and what happens then?",
+    "intent": "plan",
+    "kind": "cancellation",
+    "status": "approved",
+    "matches": "\\bcancel\\w*\\b|\\bterminat\\w*\\b|\\bkündig\\w*",
+    "source": "source/app-screens/02-settings-billing.png, 06-reports-export.png and the subscription record"
   },
   "billing-issuers": {
-    "title": "Klarbuch invoices and advisor invoices",
+    "title": "Who issued this invoice?",
     "intent": "app",
     "kind": "static",
-    "status": "draft",
-    "matches": "\\b(?:issuer|issues?|find|see|download|where)\\b.{0,60}\\binvoices?\\b|\\binvoices?\\b.{0,50}\\b(?:issuer|issued|find|see|download|where)\\b",
-    "answer": "Open Settings > Billing > Invoices to see who issued each invoice. Klarbuch bills for the bookkeeping subscription. Your independent tax advisor bills separately for advisor services.",
-    "source": "source/app-screens/02-settings-billing.png and the event-day brief"
+    "status": "approved",
+    "matches": "\\binvoices?\\b",
+    "source": "invoices.issuer and source/app-screens/02-settings-billing.png",
+    "answer": "Invoice numbers starting with KB- are from Klarbuch, for your subscription. Invoice numbers starting with R-ADV- are from your tax advisor, for advisor services. You find both under Settings > Billing > Invoices, with the issuer shown for each one."
   },
   "invoice-explanation": {
-    "title": "Viewing an invoice and its issuer",
+    "title": "What was charged on this invoice?",
     "intent": "billing",
     "kind": "invoice",
-    "status": "draft",
-    "matches": "\\binvoice\\b.*\\b(?:issuer|issued|gross|total|amount|who|explain)\\b|\\b(?:issuer|issued|gross|total|amount|who|explain)\\b.*\\binvoice\\b",
-    "source": "source/app-screens/02-settings-billing.png and the company invoice"
+    "status": "approved",
+    "matches": "\\binvoice\\b",
+    "source": "invoices, invoice_items and source/app-screens/02-settings-billing.png"
+  },
+  "invoice-due": {
+    "title": "When is an invoice due?",
+    "intent": "billing",
+    "kind": "invoice_due",
+    "status": "approved",
+    "matches": "\\b(?:due|pay by|deadline|fällig\\w*)\\b",
+    "source": "invoices.issue_date and invoices.due_date"
+  },
+  "invoice-download": {
+    "title": "How do I download my invoices?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:download|zip|find|see|where)\\b.{0,50}\\binvoices?\\b|\\binvoices?\\b.{0,50}\\b(?:download|zip|find|see|where)\\b",
+    "source": "source/app-screens/02-settings-billing.png",
+    "answer": "Go to Settings > Billing > Invoices, choose the year and click Download all (ZIP)."
+  },
+  "two-debits": {
+    "title": "Why do I see two debits in one month?",
+    "intent": "billing",
+    "kind": "two_debits",
+    "status": "approved",
+    "matches": "\\b(?:twice|two debits|double|duplicate|zweimal|doppelt)\\b",
+    "source": "AGENTS.md triage rule and payments"
+  },
+  "payment-reminder": {
+    "title": "I got a payment reminder, but I already paid",
+    "intent": "billing",
+    "kind": "payment_reminder",
+    "status": "approved",
+    "matches": "\\b(?:reminder|mahnung|dunning)\\b",
+    "source": "payments.status and payments.failure_reason"
+  },
+  "change-direct-debit": {
+    "title": "How do I change the bank account for my direct debit?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:iban|bank details|bank account|direct debit|sepa|payment method)\\b",
+    "source": "source/app-screens/02-settings-billing.png",
+    "answer": "Go to Settings > Billing > Payment method > New SEPA mandate. Only the account owner (primary contact) can do this. The next debit uses the new IBAN."
+  },
+  "receipts": {
+    "title": "How do I send my receipts?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:receipts?|belege?|upload\\w*)\\b",
+    "source": "source/app-screens/05-receipts.png and 07-settings-general.png",
+    "answer": "Click Upload on the Receipts page, or forward the receipts by email to your company's own address, belege+{company_id}@klarbuch.de. PDF, JPG and PNG files up to 20 MB each are accepted. You find your company ID under Settings > General."
+  },
+  "bank-connect": {
+    "title": "How do I connect a bank account?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:connect|add|link)\\w*\\b.{0,40}\\b(?:bank|account)\\b|\\b(?:bank|account)\\b.{0,40}\\b(?:connect|add|link)\\w*\\b",
+    "source": "source/app-screens/04-banking.png",
+    "answer": "Go to Banking > Add account. Start includes 1 bank account, Business 3 and Pro unlimited."
+  },
+  "advisor-access": {
+    "title": "How do I give my tax advisor access?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:access|grant|share|permission)\\w*\\b",
+    "source": "source/app-screens/03-settings-tax-advisor.png",
+    "answer": "Go to Settings > Tax advisor > Grant access. Your advisor gets read access to your receipts and bookings. The access log on the same page shows when access was granted."
+  },
+  "data-export": {
+    "title": "How do I export my data?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:export\\w*|datev|csv|eür|euer|profit and loss)\\b",
+    "source": "source/app-screens/06-reports-export.png",
+    "answer": "Go to Reports > Export. Receipts are exported as a ZIP of the original files, bookings as CSV, and DATEV format is available on the Pro plan. Your profit and loss statement (EÜR) is under Reports > Profit and loss (EÜR)."
+  },
+  "password": {
+    "title": "How do I change my password? Does Klarbuch ask for it by email?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\bpass(?:word|wort)\\b",
+    "source": "source/app-screens/07-settings-general.png",
+    "answer": "Go to Settings > General > Change password. Klarbuch never asks for your password by email."
+  },
+  "roles": {
+    "title": "What does Klarbuch do, and what does my tax advisor do?",
+    "intent": "app",
+    "kind": "static",
+    "status": "approved",
+    "matches": "\\b(?:advisor|klarbuch|who)\\b",
+    "source": "AGENTS.md (case brief)",
+    "answer": "Klarbuch provides the bookkeeping app, access and bank connections, the subscription plans and their invoices, and customer support. Your independent tax advisor sets their own fees, bills for their services, handles filings and deadlines, and answers tax questions. Klarbuch support can follow up with your advisor for you."
   }
 }

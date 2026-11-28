@@ -200,7 +200,22 @@ def poll_events(stop, worker, interval):
         stop.wait(interval)
 
 
+def load_env(path):
+    """Read KEY=value lines from a local .env file. Variables already set in the shell win."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.removeprefix("export ").partition("=")
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if re.fullmatch(r"[A-Z_][A-Z0-9_]*", key):
+            os.environ.setdefault(key, value)
+
+
 def main():
+    load_env(Path(os.environ.get("TRIAGE_ENV_FILE", str(ROOT / ".env"))))
     parser = argparse.ArgumentParser(description="Run the Klarbuch webhook app")
     parser.add_argument("--host", default=os.environ.get("TRIAGE_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=os.environ.get("PORT", "8000"))
@@ -213,10 +228,10 @@ def main():
     if team_id and not re.fullmatch(r"tm_[A-Za-z0-9_-]{1,100}", team_id):
         parser.error("TEAM_ID must be a workshop team ID")
     queue_url = env.get("CRM_BASE_URL") or env.get("QUEUE") or "https://weekend-alpha.fdeskool.com"
-    crm_key = env.get("CRM_API_KEY", "")
+    crm_key = env.get("CRM_API_KEY") or env.get("API_KEY", "")
     gateway_key = env.get("AI_GATEWAY_API_KEY") or env.get("VERCEL_OIDC_TOKEN", "")
     dashboard_password = env.get("TRIAGE_DASHBOARD_PASSWORD", "")
-    webhook_secret = env.get("CRM_WEBHOOK_SECRET", "")
+    webhook_secret = env.get("CRM_WEBHOOK_SECRET") or env.get("WEBHOOK_SECRET", "")
     flags = {name + "_enabled": env.get("CRM_ENABLE_" + name.upper(), "") == "1"
              for name in ("reply", "ack", "escalate", "close")}
     any_writes = any(flags.values())
@@ -251,8 +266,9 @@ def main():
                             env.get("POSTHOG_HOST", "https://eu.i.posthog.com"))
         gateway = Gateway(gateway_key, env.get("AI_GATEWAY_MODEL", DEFAULT_MODEL), faq, telemetry)
         records = Records(Path(env.get("SNAPSHOT_DB", str(ROOT / "source" / "snapshot.db"))), crm,
-                          Path(env.get("PRICE_RAG_DB", str(ROOT / "price_rag" / "price-lists.sqlite3"))), fees)
-        policy = Policy(gateway.classify, records, faq, include_drafts=not any_writes)
+                          Path(env.get("PRICE_RAG_DB", str(ROOT / "price_rag" / "price-lists.sqlite3"))), fees,
+                          history=store.sent_replies)
+        policy = Policy(gateway.classify, records, faq, include_drafts=not any_writes, answer_fee=gateway.answer_fee)
         worker = Worker(store, crm, policy, telemetry, **flags,
                         ack_channels=tuple(filter(None, (channel.strip() for channel in
                                            env.get("CRM_ACK_CHANNELS", "email").split(",")))))

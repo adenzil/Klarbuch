@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.error import HTTPError
 
-from .policy import ACKNOWLEDGMENTS, Decision
+from .policy import ACKNOWLEDGMENTS, Decision, escalation_note
 from .queue import LeaseLost, Store
 
 
@@ -103,8 +103,10 @@ class Worker:
 
     def prepare(self, job, event, view, decision, now):
         actions = []
+        # Follow-ups get their own slots so a second reply or close is not dropped as a duplicate.
+        suffix = "" if not event.message_id else "-" + event.id
         if decision.outcome == "answer" and self.enabled["answer"]:
-            actions.append(("first-reply", "reply", decision.body))
+            actions.append(("first-reply" if not suffix else "reply" + suffix, "reply", decision.body))
         if decision.outcome == "handoff":
             ticket = view["ticket"]
             if (self.enabled["ack"] and decision.allow_ack and not event.message_id
@@ -112,10 +114,9 @@ class Worker:
                     and decision.language in ACKNOWLEDGMENTS):
                 actions.append(("first-reply", "reply", ACKNOWLEDGMENTS[decision.language]))
             if self.enabled["handoff"]:
-                slot = "escalate" if not event.message_id else "escalate-" + event.id
-                actions.append((slot, "escalate", f"{decision.priority} — Klarbuch support review requested."))
+                actions.append(("escalate" + suffix, "escalate", escalation_note(decision)))
         if decision.outcome == "close" and self.enabled["close"]:
-            actions.append(("close", "close", ""))
+            actions.append(("close" + suffix, "close", ""))
         self.store.prepare(job, decision, view["ticket"].get("company_id"), actions,
                            revision(view), view.get("status"), now)
 

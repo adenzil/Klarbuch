@@ -237,6 +237,16 @@ class Store:
         except LeaseLost:
             return None
 
+    def sent_replies(self, company, limit=5):
+        """Replies this agent sent to the same company, newest first (fix 7)."""
+        if not company:
+            return []
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT o.ticket_id, o.body FROM outbox o JOIN jobs j ON j.id = o.job_id "
+                "WHERE j.company_id = ? AND o.state = 'sent' AND o.action = 'reply' "
+                "ORDER BY j.seq DESC LIMIT ?", (company, limit))]
+
     def recent(self, limit=100):
         with self.connection() as db:
             return [

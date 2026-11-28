@@ -18,7 +18,8 @@ from price_rag.index import APPLICATION_ID, SCHEMA
 from app.__main__ import handler_for
 from app.catalog import candidates, load_catalog
 from app.integrations import CRM, Gateway, PostHog, Records
-from app.policy import Classification, Decision, FeeEvidence, Policy, redact
+from app.policy import (Classification, Decision, FeePages, Policy, check_fee_answer, end_of_billing_period,
+                        redact)
 from app.service import Store, Worker, parse_event, valid_signature
 
 
@@ -44,6 +45,7 @@ class PolicyTests(unittest.TestCase):
         self.classify = Mock(return_value=Classification("plan", "plan-seat-limit", 0.99, False))
         self.records = Mock()
         self.records.plan.return_value = {"name": "Business", "max_users": 3}
+        self.records.all_plans.return_value = []
         self.faq = {
             "plan-seat-limit": {"intent": "plan", "kind": "seat_limit", "status": "approved", "title": "Seat limits"},
             "billing-issuers": {"intent": "app", "kind": "static", "status": "draft", "title": "Who invoices?",
@@ -71,18 +73,97 @@ class PolicyTests(unittest.TestCase):
         self.classify.return_value = Classification("app", "billing-issuers", 0.99, False)
         self.assertEqual(self.choose(ticket()).reason, "faq_unapproved")
 
-    def test_follow_up_close_requires_explicit_customer_message_and_prior_reply(self):
+    def followup(self, body, actions, status="open"):
         event = parse_event({**EVENT, "type": "ticket.message_created",
                              "data": {**EVENT["data"], "message_id": "msg-2"}})
         view = ticket()
-        view.update(status="open", actions=[{"action": "reply", "body": "A substantive answer."}],
-                    messages=[{"message_id": "msg-2", "sender": "customer", "body": "No further help needed."}])
-        self.assertEqual(self.policy.decide(view, event).outcome, "close")
-        view["messages"][0]["body"] = "Thanks, but I also need a refund."
-        self.assertEqual(self.policy.decide(view, event).outcome, "ignore")
-        view["messages"][0]["body"] = "No further help needed."
-        view["actions"][0]["body"] = "Thanks for contacting Klarbuch. Our support team is reviewing your request and will get back to you shortly."
-        self.assertEqual(self.policy.decide(view, event).outcome, "ignore")
+        view.update(status=status, actions=actions,
+                    messages=[{"message_id": "msg-2", "sender": "customer", "body": body}])
+        return self.policy.decide(view, event)
+
+    def test_follow_up_close_requires_explicit_customer_message_and_prior_reply(self):
+        reply = [{"action": "reply", "body": "A substantive answer."}]
+        self.assertEqual(self.followup("No further help needed.", reply).outcome, "close")
+        self.assertEqual(self.followup("No, that was all. Thanks a lot!", reply).outcome, "close")
+        self.assertEqual(self.followup("Thanks, but I also need a refund.", reply).outcome, "handoff")
+        ack = [{"action": "reply", "body": "Thanks for contacting Klarbuch. Our support team is reviewing your "
+                                           "request and will get back to you shortly."}]
+        self.assertEqual(self.followup("No further help needed.", ack).reason, "followup_for_support")
+
+    def test_follow_ups_always_get_an_action(self):
+        reply = [{"action": "reply", "body": "A substantive answer."}]
+        self.classify.return_value = Classification("other", "other", 0.9, False)
+        chase = self.followup("I am still waiting for an answer. This is not acceptable.", reply)
+        self.assertEqual((chase.outcome, chase.reason), ("handoff", "unsupported_intent"))
+        self.classify.return_value = Classification("plan", "plan-seat-limit", 0.99, False)
+        self.assertEqual(self.followup("And how many users do we have?", reply).outcome, "answer")
+        self.assertEqual(self.followup("Thanks!", reply).reason, "courtesy_followup")
+        escalated = self.followup("Any news?", [{"action": "escalate", "body": "P2"}])
+        self.assertEqual(escalated.reason, "followup_after_escalation")
+
+    def test_new_ticket_that_only_says_done_is_closed(self):
+        self.assertEqual(self.choose(ticket("Thanks", "Thanks, all sorted.")).outcome, "close")
+        self.assertEqual(self.choose(ticket("Re: resolved", "Thank you!")).outcome, "ignore")
+        self.classify.return_value = Classification("other", "other", 0.9, False)
+        for text in ("Nothing else works, the app crashed.", "That's all I can say: the export fails.",
+                     "All good, but can you check my invoice?"):
+            self.assertNotEqual(self.choose(ticket("Problem", text)).outcome, "close", text)
+        for text in ("No, that was all. Thanks a lot!", "You can close this ticket, thanks.", "No further help needed."):
+            self.assertTrue(Policy.done(text), text)
+
+    def test_registered_contact_asking_how_to_change_iban_is_not_a_security_case(self):
+        self.faq["change-direct-debit"] = {"intent": "app", "kind": "static", "status": "approved",
+                                           "title": "Direct debit", "answer": "New SEPA mandate."}
+        self.classify.return_value = Classification("app", "change-direct-debit", 0.97, False)
+        decision = self.choose(ticket("IBAN", "How do I change the IBAN for our direct debit?"))
+        self.assertEqual((decision.outcome, decision.priority), ("answer", "P3"))
+        demand = self.choose(ticket("Bank details", "Please change our bank details for all payments."))
+        self.assertEqual(demand.priority, "P1")
+
+    def test_confirmed_duplicate_is_only_escalated_with_evidence(self):
+        self.records.payments.return_value = [
+            {"payment_id": "P1", "invoice_id": "R-ADV-1-1", "amount_eur": 243.95, "status": "succeeded",
+             "created_at": "2025-09-01"},
+            {"payment_id": "P2", "invoice_id": "R-ADV-1-1", "amount_eur": 243.95, "status": "succeeded",
+             "created_at": "2025-09-02"}]
+        self.records.refunds.return_value = []
+        decision = self.choose(ticket("Charged twice", "I was debited 243.95 € twice. Please refund it."))
+        self.assertEqual((decision.outcome, decision.reason, decision.allow_ack), ("handoff", "duplicate_charge", False))
+        self.assertIn("2 successful payments", decision.body)
+        self.classify.assert_not_called()
+
+    def test_payment_reminder_follows_the_payment_record(self):
+        self.faq["payment-reminder"] = {"intent": "billing", "kind": "payment_reminder", "status": "approved",
+                                        "title": "Reminder", "matches": "reminder"}
+        self.records.invoice.return_value = {"invoice_id": "KB-2025-000001", "issuer": "klarbuch"}
+        self.records.payments.return_value = [
+            {"invoice_id": "KB-2025-000001", "status": "failed", "failure_reason": "invalid IBAN",
+             "created_at": "2025-09-01 06:00"}]
+        decision = self.choose(ticket("Reminder", "I got a payment reminder for invoice KB-2025-000001."))
+        self.assertIn("failed (invalid IBAN), so the invoice is still open", decision.body)
+        self.records.payments.return_value.append(
+            {"invoice_id": "KB-2025-000001", "status": "succeeded", "created_at": "2025-09-04 06:00"})
+        self.assertIn("was paid on 2025-09-04", self.choose(ticket("Reminder", "Payment reminder for KB-2025-000001")).body)
+
+    def test_promised_credit_is_checked_against_the_credits_table(self):
+        self.records.credits.return_value = [{"percent": 10, "months": 6, "granted_at": "2025-01-20"}]
+        self.records.promise_context.return_value = "Earlier support replies: none found."
+        found = self.choose(ticket("Credit", "Your colleague promised us a 10% credit for 6 months."))
+        self.assertEqual((found.outcome, found.reason), ("answer", "verified_credit"))
+        missing = self.choose(ticket("Credit", "Your colleague promised us a 20% credit for 3 months."))
+        self.assertEqual((missing.outcome, missing.reason), ("handoff", "credit_not_recorded"))
+        self.assertIn("10% for 6 months", missing.body)
+
+    def test_named_plan_mismatch_answers_with_the_real_plan(self):
+        self.records.all_plans.return_value = []
+        decision = self.choose(ticket("Start", "How many users are in my Start plan?"))
+        self.assertEqual(decision.outcome, "answer")
+        self.assertIn("Business plan, which includes 3 users", decision.body)
+
+    def test_routine_tax_message_is_not_urgent(self):
+        self.classify.return_value = Classification("other", "other", 0.9, False)
+        self.assertNotEqual(self.choose(ticket("Receipts", "I upload my tax receipts today.")).priority, "P1")
+        self.assertEqual(self.choose(ticket("Deadline", "Our filing deadline is tomorrow.")).priority, "P1")
 
     def test_redaction_removes_contact_account_ids_and_numbers(self):
         view = ticket(description="Test Person person@example.test CMP-123 INV-456 DE89370400440532013000 €123.45")
@@ -90,14 +171,45 @@ class PolicyTests(unittest.TestCase):
         for value in ("Test Person", "person@example.test", "CMP-123", "INV-456", "DE89", "123.45"):
             self.assertNotIn(value, words)
 
-    def test_verified_fee_always_remains_an_internal_draft(self):
-        self.classify.return_value = Classification("fee", "fee-vat", 0.99, False)
-        citations = ({"source": "approved.pdf", "page": 1},)
-        self.records.fee.return_value = FeeEvidence("Reviewed source", "Draft amount €50 net.", citations)
-        decision = self.choose(ticket("Advisor fee", "What does a VAT return cost?"))
-        self.assertEqual((decision.outcome, decision.reason, decision.citations),
-                         ("handoff", "fee_evidence_review", citations))
-        self.assertEqual(decision.body, "Draft amount €50 net.")
+    def fee_setup(self, answer):
+        self.classify.return_value = Classification("fee", "fee-vat", 0.99, False, "en", "VAT return")
+        hit = {"source": "fees.pdf", "sha256": "a" * 64, "page": 3, "extraction": "pdf_text",
+               "text": "Advance VAT return   42,00 EUR per return\nTax audit   on request"}
+        self.records.fee_pages.return_value = FeePages(
+            "VAT return", (hit,), ({"source": "fees.pdf", "valid_from": "2025-01-01", "basis": "net"},))
+        self.policy.answer_fee = Mock(return_value=answer)
+        return self.choose(ticket("Advisor fee", "What does a VAT return cost with my advisor?"))
+
+    def test_price_answer_comes_from_the_cited_page(self):
+        decision = self.fee_setup({"answerable": True, "page_ref": 1, "amount_eur": 42.0, "basis": "net",
+                                   "on_request": False, "conditions": "per return"})
+        self.assertEqual((decision.outcome, decision.reason), ("answer", "fee_from_price_list"))
+        self.assertIn("42.00 € (net, plus VAT), per return", decision.body)
+        self.assertIn("fees.pdf, page 3", decision.body)
+        self.assertEqual(decision.citations[0]["page"], 3)
+
+    def test_price_answer_that_fails_a_check_is_escalated_with_pages(self):
+        decision = self.fee_setup({"answerable": True, "page_ref": 1, "amount_eur": 45.0, "basis": "net",
+                                   "on_request": False, "conditions": ""})
+        self.assertEqual((decision.outcome, decision.reason), ("handoff", "fee_check_failed"))
+        self.assertIn("amount_not_on_page", decision.body)
+        self.assertEqual(decision.citations[0]["source"], "fees.pdf")
+
+    def test_fee_checks(self):
+        hits = ({"source": "a.pdf", "page": 1, "text": "VAT return 1.234,50 € per year\nPayroll  on request 0,00"},)
+        good = {"answerable": True, "page_ref": 1, "amount_eur": 1234.5, "basis": "gross", "on_request": False}
+        self.assertEqual(check_fee_answer(good, hits, {"a.pdf": "gross"})[1], "")
+        self.assertEqual(check_fee_answer(good, hits, {"a.pdf": "net"})[1], "basis_not_confirmed")
+        self.assertEqual(check_fee_answer(good, hits, {"a.pdf": None})[1], "basis_not_confirmed")
+        self.assertEqual(check_fee_answer({**good, "amount_eur": 0.0}, hits, {"a.pdf": "gross"})[1], "invalid_amount")
+        self.assertEqual(check_fee_answer({**good, "page_ref": 2}, hits, {"a.pdf": "gross"})[1], "unknown_page")
+        self.assertEqual(check_fee_answer({**good, "amount_eur": 234.5}, hits, {"a.pdf": "gross"})[1],
+                         "amount_not_on_page")
+
+    def test_cancellation_end_dates(self):
+        self.assertEqual(str(end_of_billing_period("monthly", "2023-01-13", "2025-02-10")), "2025-02-28")
+        self.assertEqual(str(end_of_billing_period("annual", "2023-10-06", "2025-01-03")), "2025-10-05")
+        self.assertEqual(str(end_of_billing_period("annual", "2023-01-03", "2025-01-03")), "2026-01-02")
 
 
 class QueueTests(unittest.TestCase):
@@ -151,6 +263,32 @@ class QueueTests(unittest.TestCase):
         self.assertEqual([call.args[1] for call in calls], ["reply", "escalate"])
         self.assertIn("get back to you shortly", calls[0].args[2])
         self.assertNotEqual(calls[0].args[3], calls[1].args[3])
+
+    def test_escalation_body_carries_reason_facts_and_next_action(self):
+        self.accept()
+        self.policy.decide.return_value = Decision("handoff", "P2", "duplicate_charge", "billing",
+                                                   "Invoice R-ADV-1-1: 2 successful payments.", False)
+        self.worker(ack_enabled=True, escalate_enabled=True).run_one()
+        calls = self.crm.action.call_args_list
+        self.assertEqual([call.args[1] for call in calls], ["escalate"])
+        self.assertIn("Facts: Invoice R-ADV-1-1: 2 successful payments.", calls[0].args[2])
+        self.assertIn("Next action: Refund the duplicate payment", calls[0].args[2])
+
+    def test_follow_up_reply_is_not_dropped_as_a_duplicate_slot(self):
+        def record(_, action, body, key):
+            self.state["actions"].append({"action": action, "body": body})
+            self.state["status"] = "replied"
+        self.crm.action.side_effect = record
+        worker = self.worker(reply_enabled=True)
+        self.accept()
+        self.policy.decide.return_value = Decision("answer", "P3", "faq", "plan", "Three users.")
+        worker.run_one(now=100)
+        self.accept(parse_event({**EVENT, "id": "event-2", "seq": 2, "type": "ticket.message_created",
+                                 "data": {**EVENT["data"], "message_id": "msg-2"}}))
+        self.policy.decide.return_value = Decision("answer", "P3", "faq", "plan", "Ten users on Pro.")
+        worker.run_one(now=101)
+        self.assertEqual([call.args[2] for call in self.crm.action.call_args_list], ["Three users.", "Ten users on Pro."])
+        self.assertNotEqual(self.crm.action.call_args_list[0].args[3], self.crm.action.call_args_list[1].args[3])
 
     def test_ambiguous_crm_failure_retries_exact_body_and_key(self):
         self.accept()
@@ -322,38 +460,39 @@ class RecordTests(unittest.TestCase):
                        ("VAT return €50.00 net per submission", "Advisor"))
         self.scope = {"advisor_id": "advisor-one", "valid_from": "2025-01-01", "valid_until": "2025-12-31",
                       "source": "approved.pdf", "sha256": "matched-hash", "review_status": "approved",
-                      "document_type": "fee_schedule",
-                      "quotes": {"fee-vat": {"page": 1, "amount_eur": 50, "basis": "net",
-                                "excerpt": "VAT return €50.00 net", "conditions": "Per submission."}}}
+                      "document_type": "fee_schedule"}
         self.records = Records(self.snapshot, self.crm, self.index, [self.scope])
 
-    def test_existing_price_index_requests_are_scoped_and_hash_verified(self):
-        evidence = self.records.fee("owned-company", "fee-vat", "2025-09-25")
-        self.assertEqual((evidence.citations[0]["source"], evidence.citations[0]["page"]), ("approved.pdf", 1))
-        self.assertIn("€50.00 net", evidence.draft)
-        self.assertEqual(self.records.fee("different-company", "fee-vat", "2025-09-25"), FeeEvidence())
+    def test_price_pages_are_scoped_to_the_advisor_and_hash_verified(self):
+        pages = self.records.fee_pages("owned-company", "fee-vat", "VAT return", "2025-09-25")
+        self.assertEqual((pages.hits[0]["source"], pages.hits[0]["page"]), ("approved.pdf", 1))
+        self.assertEqual(pages.documents[0]["basis"], "net")
+        self.assertEqual(self.records.fee_pages("different-company", "fee-vat", "VAT return", "2025-09-25").hits, ())
         self.scope["sha256"] = "wrong-hash"
-        self.assertEqual(self.records.fee("owned-company", "fee-vat", "2025-09-25"), FeeEvidence())
+        self.assertEqual(self.records.fee_pages("owned-company", "fee-vat", "VAT return", "2025-09-25").hits, ())
 
-    def test_historical_versions_are_selected_by_service_date_and_overlaps_stay_in_review(self):
+    def test_open_ended_lists_hold_until_the_next_list(self):
         previous = {**self.scope, "source": "earlier.pdf", "sha256": "earlier-hash",
-                    "valid_from": "2024-01-01", "valid_until": "2024-12-31"}
+                    "valid_from": "2024-01-01", "valid_until": None}
+        self.scope["valid_until"] = None
         with closing(sqlite3.connect(self.snapshot)) as db, db:
             db.execute("UPDATE advisor_contracts SET started_at = '2024-01-01'")
         with closing(sqlite3.connect(self.index)) as db, db:
             db.execute("INSERT INTO documents VALUES ('earlier.pdf','earlier-hash','Advisor')")
-            db.execute("INSERT INTO pages VALUES (2,'earlier.pdf',1,'pdf_text','VAT return €50.00 net')")
-            db.execute("INSERT INTO page_search(rowid,body,source_hint) VALUES (2,'VAT return €50.00 net','Advisor')")
+            db.execute("INSERT INTO pages VALUES (2,'earlier.pdf',1,'pdf_text','VAT return €46.00 net')")
+            db.execute("INSERT INTO page_search(rowid,body,source_hint) VALUES (2,'VAT return €46.00 net','Advisor')")
         self.records.fees.append(previous)
         for day, source in (("2024-09-25", "earlier.pdf"), ("2025-09-25", "approved.pdf")):
-            self.assertEqual(self.records.fee("owned-company", "fee-vat", day).citations[0]["source"], source)
-        previous["valid_until"] = "2025-12-31"
-        conflicting = self.records.fee("owned-company", "fee-vat", "2025-09-25")
-        self.assertEqual(len(conflicting.citations), 2)
-        self.assertFalse(conflicting.draft)
-        for row in self.records.fees:
-            row["review_status"] = "identity_reviewed"
-        self.assertEqual(self.records.fee("owned-company", "fee-vat", "2025-09-25"), FeeEvidence())
+            pages = self.records.fee_pages("owned-company", "fee-vat", "VAT return", day)
+            self.assertEqual([hit["source"] for hit in pages.hits], [source])
+
+    def test_documents_need_a_reviewed_identity_and_a_start_date(self):
+        self.scope["review_status"] = "identity_reviewed"
+        self.assertTrue(self.records.fee_pages("owned-company", "fee-vat", "VAT return", "2025-09-25").hits)
+        self.scope["valid_from"] = None
+        self.assertEqual(self.records.fee_pages("owned-company", "fee-vat", "VAT return", "2025-09-25").hits, ())
+        self.scope.update(valid_from="2025-01-01", review_status="unreviewed")
+        self.assertEqual(self.records.fee_pages("owned-company", "fee-vat", "VAT return", "2025-09-25").hits, ())
 
     def test_new_crm_record_is_scoped_by_company_and_date(self):
         self.crm.records.return_value = [
@@ -384,6 +523,17 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(all(row["review_status"] == "identity_reviewed" for row in rows))
         friedrich = [row for row in rows if row["advisor_id"] == "ADV-041"]
         self.assertEqual(len({row["sha256"] for row in friedrich}), 2)
+
+    def test_approved_document_may_have_an_open_end_date(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "catalog.json"
+            row = {"advisor_id": "ADV-1", "source": "a.pdf", "sha256": "a" * 64, "document_type": "fee_schedule",
+                   "valid_from": "2025-01-01", "valid_until": None, "review_status": "approved"}
+            path.write_text(json.dumps([row]))
+            self.assertEqual(len(load_catalog(path)), 1)
+            path.write_text(json.dumps([{**row, "valid_from": None}]))
+            with self.assertRaises(ValueError):
+                load_catalog(path)
 
     def test_source_links_require_auth_and_the_approved_file_hash(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -420,6 +570,18 @@ class CatalogTests(unittest.TestCase):
                     thread.join()
 
 
+class EnvironmentTests(unittest.TestCase):
+    def test_env_file_fills_missing_variables_without_overriding_the_shell(self):
+        from app.__main__ import load_env
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"QUEUE": "https://shell.test"}):
+            path = Path(folder) / ".env"
+            path.write_text("# comment\nQUEUE=https://file.test\nexport API_KEY='key-from-file'\nbad line\n")
+            load_env(path)
+            import os
+            self.assertEqual(os.environ["QUEUE"], "https://shell.test")
+            self.assertEqual(os.environ["API_KEY"], "key-from-file")
+
+
 class ProviderTests(unittest.TestCase):
     @patch("app.integrations.request_json")
     def test_workshop_crm_actions_keep_idempotency_header_and_verify_ticket(self, request_json):
@@ -439,6 +601,7 @@ class ProviderTests(unittest.TestCase):
     def test_gateway_sends_strict_schema_without_telemetry_payload(self, request_json):
         request_json.return_value = {"choices": [{"message": {"content": json.dumps({
             "intent": "plan", "topic": "plan-seat-limit", "confidence": 0.91, "ambiguous": False, "language": "en",
+            "service": "",
         })}}], "usage": {"prompt_tokens": 12, "completion_tokens": 5}}
         telemetry = Mock()
         gateway = Gateway("key", "openai/gpt-4.1-mini", ["plan-seat-limit"], telemetry)
@@ -448,6 +611,21 @@ class ProviderTests(unittest.TestCase):
         call = str(telemetry.generation.call_args)
         self.assertIn("12", call)
         self.assertNotIn("How many users?", call)
+
+    @patch("app.integrations.request_json")
+    def test_gateway_price_answer_uses_strict_schema_and_numbered_pages(self, request_json):
+        request_json.return_value = {"choices": [{"message": {"content": json.dumps({
+            "answerable": True, "page_ref": 1, "amount_eur": 42.0, "basis": "net", "on_request": False,
+            "conditions": "per return"})}}]}
+        gateway = Gateway("key", "openai/gpt-4.1-mini", {"plan-seat-limit": {"title": "Users"}}, Mock())
+        hits = ({"source": "a.pdf", "page": 2, "text": "VAT return 42,00 €"},)
+        self.assertEqual(gateway.answer_fee("What does it cost?", "VAT return", hits, "trace")["amount_eur"], 42.0)
+        body = request_json.call_args.kwargs["body"]
+        self.assertTrue(body["response_format"]["json_schema"]["strict"])
+        self.assertIn("[Page 1] a.pdf, page 2", body["messages"][1]["content"])
+        request_json.return_value["choices"][0]["message"]["content"] = json.dumps({"answerable": True})
+        with self.assertRaises(ValueError):
+            gateway.answer_fee("What does it cost?", "VAT return", hits, "trace")
 
     @patch("app.integrations.request_json")
     def test_posthog_emits_anonymous_event_without_ip_or_contact(self, request_json):
