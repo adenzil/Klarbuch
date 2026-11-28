@@ -76,6 +76,7 @@ REASONS = {
     "followup_after_escalation": "Customer wrote again on an escalated ticket",
     "followup_for_support": "Customer says they are done, but the agent has not answered yet",
     "advisor_followup": "Advisor delay or tax question",
+    "advisor_identity_review": "Customer asks who their tax advisor is",
     "unidentified_or_empty": "Sender is not a registered contact or the message is empty",
     "records_unavailable": "Customer records could not be read",
     "model_unavailable": "The classifier was not available",
@@ -100,6 +101,7 @@ NEXT_ACTIONS = {
     "refund_not_recorded": "Check the refund status, process it if it is due, and reply.",
     "credit_not_recorded": "Check whether the credit was promised and apply it if it was.",
     "advisor_followup": "Check the advisor request and follow up with the advisor.",
+    "advisor_identity_review": "Confirm the current advisor assignment and reply to the customer.",
     "fee_check_failed": "Confirm the price with the advisor's price list or the advisor.",
     "fee_evidence_missing": "Find the advisor's current price list or ask the advisor.",
 }
@@ -125,6 +127,7 @@ class Decision:
     allow_ack: bool = True
     language: str = "en"
     citations: tuple = ()
+    review_draft: str = ""
 
 
 @dataclass(frozen=True)
@@ -267,12 +270,13 @@ def quantity(value):
 
 
 class Policy:
-    def __init__(self, classify, records, faq, *, include_drafts=False, answer_fee=None):
+    def __init__(self, classify, records, faq, *, include_drafts=False, answer_fee=None, snapshot_draft=None):
         self.classify = classify
         self.records = records
         self.faq = faq
         self.include_drafts = include_drafts
         self.answer_fee = answer_fee
+        self.snapshot_draft = snapshot_draft
 
     def decide(self, view, event, trace_id=""):
         data = view["ticket"]
@@ -336,7 +340,8 @@ class Policy:
         day = event.day
 
         def handoff(reason, priority="P3", body="", intent="other", citations=()):
-            return Decision("handoff", priority, reason, intent, body, ack, language, citations)
+            draft = self.snapshot_draft(data, latest_body, day, reason, intent) if company and self.snapshot_draft else ""
+            return Decision("handoff", priority, reason, intent, body, ack, language, citations, draft)
 
         if company and (REFUND_PROMISE.search(text) or CREDIT_PROMISE.search(text)):
             return self.promise(company, text, day, handoff)
@@ -366,6 +371,8 @@ class Policy:
         if result.ambiguous or result.confidence < 0.8:
             return handoff("uncertain_intent", "P2" if result.intent in ("billing", "advisor") else "P3",
                            intent=result.intent)
+        if result.intent == "advisor" and result.topic == "advisor-identity":
+            return handoff("advisor_identity_review", intent="advisor")
         if result.language != "en":
             return handoff("language_review", intent=result.intent)
         if result.intent == "advisor":

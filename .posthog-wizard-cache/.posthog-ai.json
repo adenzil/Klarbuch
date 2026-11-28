@@ -1,0 +1,5 @@
+{
+  "provider": "manual-capture",
+  "package": "posthog",
+  "otel_init_file": "app/integrations.py"
+}

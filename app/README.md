@@ -47,6 +47,33 @@ Use webhook latency, oldest pending age, PostHog queue wait, and measured CRM an
 
 [Workshop API reference](https://weekend-alpha.fdeskool.com/llms.txt) · [CRM OpenAPI](https://weekend-alpha.fdeskool.com/openapi.json) · [Vercel structured output](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/structured-outputs)
 
+## Ask historical support questions
+
+Support agents can use the snapshot to prepare an answer for review. Run from the repository root with `AI_GATEWAY_API_KEY` or `VERCEL_OIDC_TOKEN` configured as above. For company records, pass the company ID verified in the CRM. Keep customer names, contact details and bank details out of the question.
+
+```sh
+python3 -m app.snapshot_qa "How many users were included in the Business plan?"
+python3 -m app.snapshot_qa --company-id '<verified-company-id>' "Who is my tax advisor?"
+python3 -m app.snapshot_qa --company-id '<verified-company-id>' \
+  "Which invoices were issued in August 2025, and which were from the advisor?"
+```
+
+| Tool | Snapshot evidence |
+| --- | --- |
+| `list_plans` | Historical catalog prices, limits and features |
+| `get_subscription` | Subscription and plan applicable on a given date |
+| `list_invoices` | Invoice issuer, billing period, due date, and net, VAT and gross amounts |
+| `get_invoice_activity` | An invoice and its linked payments and refund history, with an optional date cutoff |
+| `list_credits` | Recorded credit dates, percentages and duration |
+| `get_tax_advisor` | Name and firm of the advisor listed on the historical company record |
+| `list_advisor_requests` | Request dates and whether an answer had been recorded |
+
+`SnapshotTools.definitions()` supplies the AI Gateway tool schemas and `SnapshotTools.execute()` runs the named query. Each lookup opens SQLite read-only and uses bound arguments. The operator fixes the company before the model runs. Without a company, the model can only use the plan catalog. Lists show up to 20 records and flag when more exist. For subscription lookups, the latest observed invoice issue or subscription start date bounds the available history. The command returns a draft and the tools and tables consulted. If every lookup is empty, it returns a review reason. For missing or conflicting evidence, support checks the CRM or confirms with the advisor. Use the CRM for current account state and the approved policy for actions.
+
+The CRM records API exposes advisor contracts. Support should confirm the current primary assignment when using the historical name. [Workshop API reference](https://weekend-alpha.fdeskool.com/llms.txt)
+
+The snapshot includes 10,644 invoices issued between January 1 and September 14, 2025, across both issuers and all companies. The discovery plan found 53 inconsistent or incorrect answers in its 256 billing answers reviewed. For a support review pilot, compare handling time and factual correctness against manual lookup on the same historical questions. Over the first week, aim for 90% factual correctness and a 20% reduction in median evidence lookup time, including review. Track incomplete-evidence cases separately.
+
 ## Maintain the FAQ and advisor catalog
 
 - **FAQ.** Use the recurring intents and gaps in Live Triage to propose new articles. Verify each answer against the product or policy source, test any navigation steps, and have Support Operations approve the article. Edit `faq.json` or point `FAQ_PATH` at the reviewed catalog. Each entry needs an ID, title, intent, kind, source and status. Kinds: `static` (fixed `answer`, where `{company_id}` is replaced with the customer's company ID), `seat_limit`, `plan_details`, `cancellation`, `invoice`, `invoice_due`, `payment_reminder` and `two_debits` (answers built from the customer's records). Add a verified HTTPS `public_url` when available and effective dates for time-bound terms. The entries are approved for the pilot run (fix plan, decision 2). The worker loads the catalog at startup.
