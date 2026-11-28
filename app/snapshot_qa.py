@@ -8,8 +8,8 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from .__main__ import ROOT, load_env
 from .integrations import DEFAULT_MODEL, GATEWAY, Records, request_json
+from .policy import INVOICE_REFERENCE, redact
 
 
 LIMIT = 20
@@ -35,6 +35,17 @@ TOOLS = {
     "list_advisor_requests": ("List when the company's advisor requests were sent and whether an answer was recorded.",
                               THROUGH, ()),
 }
+INVOICE_TOOLS = ("list_invoices", "get_invoice_activity")
+PLAN_TOOLS = ("list_plans", "get_subscription")
+DRAFT_TOOLS = {
+    "advisor_identity_review": ("get_tax_advisor",),
+    "advisor_followup": ("list_advisor_requests",),
+    "billing_review": INVOICE_TOOLS,
+    "payment_unverified": INVOICE_TOOLS,
+    "refund_not_recorded": INVOICE_TOOLS,
+    "credit_not_recorded": ("list_credits",),
+    "plan_unverified": PLAN_TOOLS,
+}
 SYSTEM = (
     "Draft an internal answer for a Klarbuch support agent in the question's language. Use only the tool evidence. "
     "Label evidence as historical and cite the table and available record references for material claims. "
@@ -48,12 +59,15 @@ SYSTEM = (
 
 
 class SnapshotTools:
-    def __init__(self, snapshot, company_id=None):
+    def __init__(self, snapshot, company_id=None, *, tool_names=None, as_of=None, ticket_id=None):
         if company_id is not None and not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", company_id):
             raise ValueError("Invalid company ID")
         self.company_id = company_id
+        self.as_of = as_of
+        self.ticket_id = ticket_id
         self.records = Records(Path(snapshot), None, None, ())
-        self.allowed = TOOLS if company_id else {"list_plans": TOOLS["list_plans"]}
+        self.allowed = {name: spec for name, spec in TOOLS.items()
+                        if (company_id or name == "list_plans") and (tool_names is None or name in tool_names)}
 
     def definitions(self):
         return [{"type": "function", "function": {
@@ -82,6 +96,8 @@ class SnapshotTools:
         start, end = arguments.get("from_date"), arguments.get("through_date")
         if start and end and start > end:
             raise ValueError("Start date follows end date")
+        if self.as_of and "through_date" in args:
+            arguments = {**arguments, "through_date": min(end or self.as_of, self.as_of)}
         tables, data = getattr(self, "_" + name)(**arguments)
         return {"tables": tables, "data": data}
 
@@ -100,7 +116,7 @@ class SnapshotTools:
         latest = self.records.local(
             "SELECT MAX(observed) AS latest FROM (SELECT MAX(date(start_date)) AS observed FROM subscriptions "
             "UNION ALL SELECT MAX(date(issue_date)) FROM invoices)")[0]["latest"]
-        plan = self.records.plan(self.company_id, on_date) if latest and on_date <= latest else None
+        plan = self.records.plan(self.company_id, on_date) if latest and on_date <= min(latest, self.as_of or latest) else None
         return ["subscriptions", "plans", "invoices"], plan
 
     def _list_invoices(self, from_date=None, through_date=None):
@@ -152,8 +168,9 @@ class SnapshotTools:
         through_date = through_date or date.max.isoformat()
         return ["advisor_requests"], self._many(
             "SELECT request_id, ticket_id, sent_at, CASE WHEN date(answered_at) <= ? THEN answered_at END AS answered_at "
-            "FROM advisor_requests WHERE company_id = ? AND date(sent_at) <= ? ORDER BY sent_at DESC, request_id",
-            (through_date, self.company_id, through_date))
+            "FROM advisor_requests WHERE company_id = ? AND date(sent_at) <= ? AND (? IS NULL OR ticket_id = ?) "
+            "ORDER BY sent_at DESC, request_id",
+            (through_date, self.company_id, through_date, self.ticket_id, self.ticket_id))
 
 
 def answer_question(tools, question, *, key, model=DEFAULT_MODEL):
@@ -203,7 +220,38 @@ def answer_question(tools, question, *, key, model=DEFAULT_MODEL):
             "review_reason": "No evidence-based draft is available. Check the CRM or narrow the historical question."}
 
 
+def draft_ticket(snapshot, ticket, latest, day, reason, intent, *, key, model):
+    names = DRAFT_TOOLS.get(reason)
+    if reason in ("faq_unapproved", "language_review"):
+        names = {"plan": PLAN_TOOLS, "billing": INVOICE_TOOLS}.get(intent)
+    ticket_id = ticket.get("ticket_id")
+    if not names or (reason == "advisor_followup" and not ticket_id):
+        return ""
+    try:
+        company = ticket["company_id"]
+        tools = SnapshotTools(snapshot, company, tool_names=names, as_of=day, ticket_id=ticket_id)
+        question = redact(ticket, latest)[:1500]
+        if reason == "advisor_followup":
+            question = "Summarize the historical advisor request status for this ticket for support review."
+        elif names == INVOICE_TOOLS:
+            text = f"{ticket.get('subject', '')}\n{latest or ticket.get('description', '')}"
+            references = sorted(set(INVOICE_REFERENCE.findall(text.upper())))[:3]
+            owned = [ref for ref in references if tools.records.invoice(company, ref, day)]
+            if owned:
+                question += "\nVerified snapshot invoice references: " + ", ".join(owned)
+        question += f"\nTicket date: {day}. Use it as the default lookup date."
+        result = answer_question(tools, question, key=key, model=model)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, sqlite3.Error):
+        return ""
+    if not result["answer"]:
+        return ""
+    tables = sorted({table for source in result["sources"] for table in source["tables"]})
+    return f"{result['answer'][:2000]}\nSource: snapshot.db ({', '.join(tables)})"
+
+
 def main():
+    from .__main__ import ROOT, load_env
+
     load_env(Path(os.environ.get("TRIAGE_ENV_FILE", str(ROOT / ".env"))))
     parser = argparse.ArgumentParser(description="Draft a support answer using historical Klarbuch records")
     parser.add_argument("question", help="A support question without customer contact or bank details")

@@ -72,6 +72,8 @@ python3 -m app.snapshot_qa --company-id '<verified-company-id>' \
 
 The CRM records API exposes advisor contracts. Support should confirm the current primary assignment when using the historical name. [Workshop API reference](https://weekend-alpha.fdeskool.com/llms.txt)
 
+The CRM worker uses these tools for eligible handoffs. It binds the company and date from the ticket, limits the tools to the reason for the handoff, and shows any draft in the protected worklist under **Draft or evidence**. Support confirms the facts before replying. Set `TRIAGE_SNAPSHOT_DRAFTS=0` to disable draft generation in the worker.
+
 The snapshot includes 10,644 invoices issued between January 1 and September 14, 2025, across both issuers and all companies. The discovery plan found 53 inconsistent or incorrect answers in its 256 billing answers reviewed. For a support review pilot, compare handling time and factual correctness against manual lookup on the same historical questions. Over the first week, aim for 90% factual correctness and a 20% reduction in median evidence lookup time, including review. Track incomplete-evidence cases separately.
 
 ## Maintain the FAQ and advisor catalog

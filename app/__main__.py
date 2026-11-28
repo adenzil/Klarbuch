@@ -9,6 +9,7 @@ import re
 import signal
 import threading
 import time
+from functools import partial
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,6 +20,7 @@ from .integrations import CRM, DEFAULT_MODEL, Gateway, PostHog, Records
 from .policy import Policy
 from .queue import QueueError, Store
 from .service import Worker, parse_event, valid_signature
+from .snapshot_qa import draft_ticket
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +56,10 @@ def render_analytics(store, mode):
                 label = escape(f'{source["source"]}, page {page} ({source["extraction"]})')
                 links.append(f'<a href="/analytics/documents/{digest}#page={page}">{label}</a>')
         body = escape(str(row.get("body") or ""))
-        table_rows.append(f"<tr>{cells}<td>{'<br>'.join([body, *links])}</td></tr>")
+        evidence = [part for part in (body, *links) if part]
+        if draft := row.get("review_draft"):
+            evidence.append(f"<strong>Historical draft for support review</strong><br>{escape(draft)}")
+        table_rows.append(f"<tr>{cells}<td>{'<br>'.join(evidence)}</td></tr>")
     rows = "".join(table_rows)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -268,7 +273,11 @@ def main():
         records = Records(Path(env.get("SNAPSHOT_DB", str(ROOT / "source" / "snapshot.db"))), crm,
                           Path(env.get("PRICE_RAG_DB", str(ROOT / "price_rag" / "price-lists.sqlite3"))), fees,
                           history=store.sent_replies)
-        policy = Policy(gateway.classify, records, faq, include_drafts=not any_writes, answer_fee=gateway.answer_fee)
+        snapshot_draft = None
+        if starts_worker and gateway_key and env.get("TRIAGE_SNAPSHOT_DRAFTS", "1") == "1":
+            snapshot_draft = partial(draft_ticket, records.snapshot, key=gateway.key, model=gateway.model)
+        policy = Policy(gateway.classify, records, faq, include_drafts=not any_writes, answer_fee=gateway.answer_fee,
+                        snapshot_draft=snapshot_draft)
         worker = Worker(store, crm, policy, telemetry, **flags,
                         ack_channels=tuple(filter(None, (channel.strip() for channel in
                                            env.get("CRM_ACK_CHANNELS", "email").split(",")))))
@@ -284,8 +293,8 @@ def main():
             threads.append(threading.Thread(target=poll_events, args=(stop, worker, poll_seconds), name="triage-poller"))
         for thread in threads:
             thread.start()
-        LOG.info("triage_started role=%s workers=%s poller=%s mode=%s", args.role,
-                 args.workers if starts_worker else 0, starts_poller, worker.mode)
+        LOG.info("triage_started role=%s workers=%s poller=%s mode=%s snapshot_drafts=%s", args.role,
+                 args.workers if starts_worker else 0, starts_poller, worker.mode, snapshot_draft is not None)
         try:
             if server:
                 LOG.info("triage_listening host=%s port=%s mode=%s", args.host, server.server_port, worker.mode)
